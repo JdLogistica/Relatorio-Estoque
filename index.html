@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261128-1150">
+<meta name="version" content="20261130-0822">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -80,6 +80,14 @@ main{padding-top:1rem;padding-bottom:2rem;display:grid;gap:1rem}
 .k b{display:block;font-size:clamp(1.5rem,3vw,2.1rem);line-height:1.15;font-style:italic;font-weight:800;font-variant-numeric:tabular-nums}
 .k small{color:var(--mu)}.nt{grid-column:1/-1;margin:0;color:var(--mu)}
 .ch{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));gap:.75rem}
+.ipl-f{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.55rem .8rem}.ipl-f label{display:flex;flex-direction:column;gap:.2rem;font-size:.72rem;color:var(--mu);font-weight:700}
+.ipl-f input,.ipl-f select{background:var(--s2);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:.42rem .55rem;font:inherit;font-size:.88rem;min-width:0;width:100%}.ipl-hl input{border-color:var(--y);font-weight:700}
+.ipl-pm{margin-top:.7rem}.ipl-pm summary{cursor:pointer;font-size:.8rem;font-weight:700;color:var(--mu)}.ipl-cmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(18rem,1fr));gap:.8rem}
+.ipl-sc{background:var(--s2);border:1px solid var(--ln);border-radius:var(--r);padding:.8rem .95rem}.ipl-sc h4{margin:0 0 .2rem;font-size:.82rem;color:var(--mu)}.ipl-big{display:block;font-size:1.5rem;margin-bottom:.4rem}
+.ipl-ln{display:flex;justify-content:space-between;gap:.8rem;font-size:.8rem;padding:.18rem 0;border-bottom:1px dashed var(--ln)}.ipl-ln span{color:var(--mu)}
+.ipl-st{display:inline-block;font-size:.78rem;font-weight:700;padding:.2rem .55rem;border-radius:999px}.ipl-st.ok{background:rgba(70,194,139,.15);color:var(--ok)}.ipl-st.bad{background:rgba(255,107,94,.15);color:var(--bad)}
+.ipl-tb td{white-space:normal;max-width:none}.ipl-tb td:last-child{min-width:18rem}
+.ipl-obs{font-size:.76rem;color:var(--mu);margin:.5rem 0 0}.ipl-bp{margin:.6rem 0 0;padding-left:1.2rem;font-size:.82rem;line-height:1.55}.ipl-bp li{margin-bottom:.35rem}
 .pn{background:var(--sf);border:1px solid var(--ln);border-radius:var(--r);padding:.9rem 1rem;min-width:0}.pn.w2{grid-column:1/-1}
 .pn h3{margin:0 0 .6rem;font-size:.95rem;display:flex;justify-content:space-between;align-items:center;gap:.5rem}
 .seg{display:flex;gap:2px}.seg button{border:1px solid var(--ln);background:var(--s2);padding:.2rem .65rem;font-size:.78rem;font-weight:600}
@@ -2791,6 +2799,7 @@ function renderGeral(){
  else if(cur==='wms'){comFiltroGeral(bootWmsE)}
  else if(cur==='pwms'){comFiltroGeral(bootPosW)}
  else if(cur==='neg'){comFiltroGeral(bootNeg)}
+ else if(cur==='ipl'){bootInvPlan()}
  else if(TB[cur]){S[cur].pg=0;render();if(cur==='dv')painelPedDiv()}
 }
 function gfSet(k,v){GF[k]=GF[k]===v?'':v;renderGeral()}
@@ -3130,10 +3139,11 @@ function go(tab){
  cur=tab;try{history.replaceState(null,'','#'+tab);localStorage.setItem('lt-tab-e',tab)}catch(e){}
  { const old=document.getElementById('dv-ped'); if(old) old.remove(); const oh=document.getElementById('dv-histsec'); if(oh) oh.remove(); }
  if(tab!=='dv'&&GF.dp) GF.dp='';
- const extraTabs=[['ov','Visão geral'],...Object.entries(TB).flatMap(([k,t])=>k==='inv'?[[k,t.n],['wms','Estoque WMS'],['pwms','Posições WMS']]:[[k,t.n]]),['neg','Saldo negativo'],['end','Endereços'],['ce','Controle de Estoque']];
+ const extraTabs=[['ov','Visão geral'],...Object.entries(TB).flatMap(([k,t])=>k==='inv'?[[k,t.n],['wms','Estoque WMS'],['pwms','Posições WMS'],['ipl','Plano de inventário']]:[[k,t.n]]),['neg','Saldo negativo'],['end','Endereços'],['ce','Controle de Estoque']];
  $('#e-tabs').innerHTML=extraTabs.map(([k,l])=>`<button role="tab" type="button" data-tab="${k}" aria-selected="${k==tab}">${l}</button>`).join('');
- const ovw=tab=='ov',ce=tab=='ce',en=tab=='end',wm=tab=='wms',pw=tab=='pwms',ng=tab=='neg';
- $('#e-fb').hidden=ovw||ce;$('#e-tb').hidden=ovw||ce||en||wm||pw||ng;
+ const ovw=tab=='ov',ce=tab=='ce',en=tab=='end',wm=tab=='wms',pw=tab=='pwms',ng=tab=='neg',ip=tab=='ipl';
+ $('#e-gf').hidden=ip;
+ $('#e-fb').hidden=ovw||ce;$('#e-tb').hidden=ovw||ce||en||wm||pw||ng||ip;
  if(!$('#e-gf').childElementCount)buildFiltrosGerais();else gfSync();
  if(ovw){$('#e-tb').innerHTML='';$('#e-fb').innerHTML='';return comFiltroGeral(overview)}
  if(ce){$('#e-tb').innerHTML='';$('#e-fb').innerHTML='';$('#e-kp').innerHTML='';return comFiltroGeral(bootCE)}
@@ -3141,6 +3151,7 @@ function go(tab){
  if(wm){$('#e-tb').innerHTML='';$('#e-kp').innerHTML='';return comFiltroGeral(bootWmsE)}
  if(pw){$('#e-tb').innerHTML='';$('#e-kp').innerHTML='';return comFiltroGeral(bootPosW)}
  if(ng){$('#e-tb').innerHTML='';$('#e-kp').innerHTML='';return comFiltroGeral(bootNeg)}
+ if(ip){$('#e-tb').innerHTML='';$('#e-kp').innerHTML='';return bootInvPlan()}
  buildFilters();
  $('#ch').innerHTML=TB[tab].ch.map((c,i)=>`<article class="pn${c.heat||c.type=='pareto'?' w2':''}" data-tab="${tab}"><h3>${c.t}${c.heat?'<span class="seg"><button type="button" data-hm="sku">Endereços</button><button type="button" data-hm="pcs">Peças</button></span>':''}</h3><div id="c${i}"></div></article>`).join('');
  render();
@@ -3505,6 +3516,188 @@ document.addEventListener('click',e=>{
  const k=b.dataset.wmsk,v=b.dataset.wmsv; WF[k]=WF[k]===v?'':v; if(k==='pos') window.scrollTo({top:0,behavior:'smooth'});
  renderGeral();
 });
+
+// ═══════════════════════════════════════════════════════
+// PLANO DE INVENTÁRIO — cronograma, dimensionamento da equipe e prazo, a partir das Posições WMS da filial
+// ═══════════════════════════════════════════════════════
+const IPL={lj:'LT',ini:'',prazo:30,nec:'',atu:'',cen:'nec',hd:8,ef:80,tpos:2,tvaz:30,tpec:6,rec:15,prep:3,fech:2,dsem:6,fer:'2026-12-25'};
+try{Object.assign(IPL,JSON.parse(localStorage.getItem('lt-ipl')||'{}'))}catch(e){}
+const iplSave=()=>{try{localStorage.setItem('lt-ipl',JSON.stringify(IPL))}catch(e){}};
+const iplP2=n=>String(n).padStart(2,'0');
+const iplIso=d=>d.getFullYear()+'-'+iplP2(d.getMonth()+1)+'-'+iplP2(d.getDate());
+const iplD=s=>new Date(s+'T12:00:00');
+const iplAdd=(s,n)=>{const d=iplD(s);d.setDate(d.getDate()+n);return iplIso(d)};
+const iplDif=(a,b)=>Math.round((iplD(a)-iplD(b))/864e5);
+const iplFmt=s=>iplD(s).toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'}).replace('.','');
+const iplFmtL=s=>iplD(s).toLocaleDateString('pt-BR');
+const iplN=(v,d=0)=>Number(v||0).toLocaleString('pt-BR',{maximumFractionDigits:d});
+function iplFer(){ const s=new Set(); String(IPL.fer||'').split(/[\s,;]+/).forEach(x=>{ let m=x.match(/^(\d{2})\/(\d{2})\/(\d{4})$/); if(m) x=m[3]+'-'+m[2]+'-'+m[1]; if(/^\d{4}-\d{2}-\d{2}$/.test(x)) s.add(x); }); return s; }
+function iplUtil(s,fer){ const w=iplD(s).getDay(); if(w===0) return false; if(Number(IPL.dsem)<6&&w===6) return false; return !fer.has(s); }
+function iplUteis(ini,n,fer){ const a=[]; let d=ini; for(let g=0;a.length<n&&g<900;g++){ if(iplUtil(d,fer)) a.push(d); d=iplAdd(d,1); } return a; }
+// totais por rua → prédio (somente contagens; as horas são calculadas conforme as premissas)
+let _iplCache=null;
+function iplDados(lj){
+ const P=window._PWMS; if(!P) return null;
+ if(_iplCache&&_iplCache.P===P&&_iplCache.lj===lj) return _iplCache.dd;
+ const cad=P.cad.filter(c=>c.loja===lj), estL=P.est.filter(r=>r.loja===lj);
+ if(!cad.length&&!estL.length){ _iplCache={P,lj,dd:null}; return null; }
+ const est=new Map(), skus=new Set(); let pecasT=0;
+ estL.forEach(r=>{ const q=Number(r.qtde)||0, k=r.pos_id==null?'?':r.pos_id; const o=est.get(k)||{q:0}; o.q+=q; est.set(k,o); pecasT+=q; if(r.referencia) skus.add(String(r.referencia).trim().toUpperCase()); });
+ const R=new Map();
+ const get=(ru,pr)=>{ const kr=ru==null||ru===''||ru==='?'?'?':Number(ru), kp=pr==null||pr===''||pr==='?'?'?':Number(pr); let m=R.get(kr); if(!m){ m=new Map(); R.set(kr,m); } let o=m.get(kp); if(!o){ o={end:0,occ:0,vaz:0,pec:0}; m.set(kp,o); } return o; };
+ const ids=new Set();
+ cad.forEach(c=>{ ids.add(c.pos_id); const o=get(c.rua,c.predio), e=est.get(c.pos_id); o.end++; if(e){ o.occ++; o.pec+=e.q; } else o.vaz++; });
+ let semCad=0; est.forEach((e,id)=>{ if(!ids.has(id)){ const o=get('?','?'); o.end++; o.occ++; o.pec+=e.q; semCad++; } });
+ const cmp=(a,b)=>(a==='?')-(b==='?')||(a-b);
+ const ruas=[...R.entries()].sort((a,b)=>cmp(a[0],b[0])).map(([ru,m])=>({ru,pr:[...m.entries()].sort((a,b)=>cmp(a[0],b[0])).map(([p,o])=>({p,o}))}));
+ const tot={end:0,occ:0,vaz:0,pec:0}; let nPred=0;
+ ruas.forEach(r=>{ r.tot={end:0,occ:0,vaz:0,pec:0}; r.pr.forEach(p=>{ nPred+=p.p==='?'?0:1; ['end','occ','vaz','pec'].forEach(k=>{ r.tot[k]+=p.o[k]; tot[k]+=p.o[k]; }); }); });
+ const dd={ruas,tot,nRuas:ruas.filter(r=>r.ru!=='?').length,nPred,skus:skus.size,semCad,pecasT};
+ _iplCache={P,lj,dd}; return dd;
+}
+// horas-pessoa por unidade (prédio) e totais, conforme as premissas
+function iplHoras(dd){
+ const ef=Math.max(.3,(Number(IPL.ef)||80)/100), rc=1+(Number(IPL.rec)||0)/100;
+ const raw=o=>(o.occ*(Number(IPL.tpos)||0)*60+o.vaz*(Number(IPL.tvaz)||0)+o.pec*(Number(IPL.tpec)||0))/3600;
+ let hraw=0,hef=0;
+ dd.ruas.forEach(r=>{ r.h=0; r.pr.forEach(p=>{ p.hraw=raw(p.o); p.h=p.hraw*rc/ef; r.h+=p.h; }); hraw+=r.pr.reduce((a,p)=>a+p.hraw,0); hef+=r.h; });
+ dd.hraw=hraw; dd.hef=hef;
+}
+// cenário para P pessoas: datas das fases e situação frente ao prazo
+function iplCen(dd,P){
+ P=Number(P); if(!(P>0)||!dd.hef) return null;
+ const hd=Number(IPL.hd)||8, nDias=Math.max(1,Math.ceil(dd.hef/(P*hd)-1e-9)), prep=Math.max(0,Number(IPL.prep)||0), fech=Math.max(0,Number(IPL.fech)||0), fer=iplFer();
+ const dias=iplUteis(IPL.ini,prep+nDias+fech,fer);
+ const prepD=dias.slice(0,prep), cntD=dias.slice(prep,prep+nDias), fecD=dias.slice(prep+nDias);
+ const fim=dias[dias.length-1], lim=iplAdd(IPL.ini,(Number(IPL.prazo)||30)-1);
+ return {P,nDias,prepD,cntD,fecD,fim,fimCnt:cntD[cntD.length-1],lim,atraso:iplDif(fim,lim),endPD:dd.tot.end/(P*nDias),pecPD:dd.tot.pec/(P*nDias),hdNec:null};
+}
+function iplPMin(dd){
+ const fer=iplFer(), lim=iplAdd(IPL.ini,(Number(IPL.prazo)||30)-1); let uteis=0;
+ for(let d=IPL.ini;d<=lim;d=iplAdd(d,1)) if(iplUtil(d,fer)) uteis++;
+ const disp=uteis-(Number(IPL.prep)||0)-(Number(IPL.fech)||0);
+ return {uteis,disp,p:disp>=1&&dd.hef?Math.ceil(dd.hef/((Number(IPL.hd)||8)*disp)-1e-9):null};
+}
+// distribui a carga (rua → prédio) pelos dias úteis de contagem do cenário
+function iplPlano(dd,sc){
+ const U=[]; dd.ruas.forEach(r=>r.pr.forEach(p=>U.push({ru:r.ru,pr:p.p,o:p.o,h:p.h})));
+ const cap0=sc.P*(Number(IPL.hd)||8), used=U.map(()=>0), rows=[]; let i=0, acum=0;
+ sc.cntD.forEach((d,di)=>{ let cap=di===sc.cntD.length-1?1e9:cap0; const segs=[]; let h=0,end=0,pec=0;
+  while(cap>1e-9&&i<U.length){ const u=U[i], rest=u.h*(1-used[i]); if(u.h<=0){ used[i]=1; i++; continue; }
+   const take=Math.min(rest,cap), f=take/u.h; segs.push({ru:u.ru,pr:u.pr,f}); h+=take; end+=u.o.end*f; pec+=u.o.pec*f; used[i]+=f; cap-=take; if(used[i]>=1-1e-9) i++; }
+  acum+=h; rows.push({d,h,end,pec,segs,pct:dd.hef?Math.min(100,acum/dd.hef*100):100}); });
+ const rl=ru=>ru==='?'?'Sem cadastro':'Rua '+ru;
+ rows.forEach(r=>{ const ruas=[...new Set(r.segs.map(s=>s.ru))]; r.lbl=ruas.map(ru=>{ const ss=r.segs.filter(s=>s.ru===ru), prs=ss.map(s=>s.pr).filter(p=>p!=='?'), R0=dd.ruas.find(x=>x.ru===ru), all=R0.pr.map(p=>p.p).filter(p=>p!=='?');
+   const a=prs.length?Math.min(...prs):null, b=prs.length?Math.max(...prs):null, full=!prs.length||(a===all[0]&&b===all[all.length-1]&&ss.every(s=>s.f>.999));
+   return full?rl(ru):rl(ru)+' (pr. '+(a===b?a:a+'–'+b)+')'; }); r.lbl=!r.lbl.length?'—':r.lbl.length>3?r.lbl[0]+' → '+r.lbl[r.lbl.length-1]+' · '+r.lbl.length+' ruas':r.lbl.join(' · '); });
+ return rows;
+}
+function iplChart(dd,lista){
+ const W=1100,H=230,L=46,R=24,T=16,B=34,pw=W-L-R,ph=H-T-B; let fimMax=lista[0].sc.lim; lista.forEach(s=>{ if(s.sc.fim>fimMax) fimMax=s.sc.fim; });
+ const d0=IPL.ini, d1=iplAdd(fimMax,2), n=Math.max(1,iplDif(d1,d0)), x=s=>L+pw*iplDif(s,d0)/n, y=p=>T+ph*(1-p/100);
+ let g=''; [0,25,50,75,100].forEach(p=>{ g+=`<line x1="${L}" x2="${W-R}" y1="${y(p)}" y2="${y(p)}" stroke="var(--ln)" stroke-width="1"/><text x="${L-6}" y="${y(p)+4}" text-anchor="end" font-size="11" fill="var(--mu)">${p}%</text>`; });
+ const passo=n>60?10:n>35?7:5; for(let k=0;k<=n;k+=passo){ const s=iplAdd(d0,k); g+=`<text x="${x(s)}" y="${H-12}" text-anchor="middle" font-size="11" fill="var(--mu)">${iplD(s).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}</text>`; }
+ lista.forEach(s=>{ const pts=[[s.sc.cntD[0],0],...s.plano.map(r=>[r.d,r.pct])]; const x0=x(iplAdd(s.sc.cntD[0],-1));
+  g+=`<polyline fill="none" stroke="${s.cor}" stroke-width="2.4" stroke-linejoin="round" points="${[[x0,y(0)],...pts.slice(1).map(p=>[x(p[0]),y(p[1])])].map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')}"/>`;
+  s.plano.forEach(r=>{ g+=`<circle cx="${x(r.d).toFixed(1)}" cy="${y(r.pct).toFixed(1)}" r="3.2" fill="${s.cor}" stroke="var(--sf)" stroke-width="1.5"><title>${esc(s.nome)} · ${iplFmt(r.d)}: ${iplN(r.pct,0)}% concluído (${iplN(r.end)} endereços no dia)</title></circle>`; }); });
+ g+=`<line x1="${x(lista[0].sc.lim)}" x2="${x(lista[0].sc.lim)}" y1="${T}" y2="${T+ph}" stroke="var(--bad)" stroke-width="1.6" stroke-dasharray="5 4"/><text x="${x(lista[0].sc.lim)-5}" y="${T+11}" text-anchor="end" font-size="11" fill="var(--bad)" font-weight="700">prazo ${iplD(lista[0].sc.lim).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}</text>`;
+ return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="Curva de avanço acumulado da contagem">${g}</svg>`;
+}
+function iplBarRuas(dd){
+ const A=dd.ruas, n=A.length, W=Math.max(900,n*46+90),H=170,L=46,R=14,T=12,B=40,pw=W-L-R,ph=H-T-B,sl=pw/n, mx=Math.max(...A.map(r=>r.h),1);
+ let g=''; [0,.5,1].forEach(f=>{ const yy=T+ph*(1-f); g+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="var(--ln)"/><text x="${L-6}" y="${yy+4}" text-anchor="end" font-size="11" fill="var(--mu)">${iplN(mx*f,0)} h</text>`; });
+ A.forEach((r,i)=>{ const bh=ph*r.h/mx, bx=L+sl*i+sl*.18, bw=sl*.64, lb=r.ru==='?'?'s/cad.':'R'+r.ru;
+  g+=`<rect x="${bx.toFixed(1)}" y="${(T+ph-bh).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="var(--y)"><title>${r.ru==='?'?'Sem cadastro':'Rua '+r.ru}: ${iplN(r.h,1)} h-pessoa · ${iplN(r.tot.end)} endereços (${iplN(r.tot.occ)} com estoque) · ${iplN(r.tot.pec)} peças</title></rect><text x="${(bx+bw/2).toFixed(1)}" y="${H-24}" text-anchor="middle" font-size="11" fill="var(--mu)">${lb}</text><text x="${(bx+bw/2).toFixed(1)}" y="${H-10}" text-anchor="middle" font-size="10" fill="var(--mu)">${iplN(r.tot.end)}</text>`; });
+ return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="Carga de trabalho por rua">${g}</svg>`;
+}
+const IPL_PRATICAS=[
+ ['Antes de contar (preparação)','Congele o cadastro de endereços e as movimentações (recebimento, transferências, expedição) nas ruas em contagem. Defina o corte (cut-off) das notas e reconcilie ERP × WMS antes de começar. Arrume as posições: etiquetas legíveis, produto no endereço certo, sem posições órfãs.'],
+ ['Contagem por rua fechada','Conte rua por rua, sempre na ordem física (rua → prédio → nível → apto), com a rua bloqueada para movimentação. Reduz deslocamento, evita contar o mesmo item duas vezes e deixa o avanço mensurável.'],
+ ['Contagem cega, em dupla','O contador não vê o saldo do sistema. Use coletor/leitor de código de barras e, se possível, duas pessoas por frente (contador + conferente). Quem armazena ou separa o item não deve ser quem conta aquela área.'],
+ ['Recontagem só das divergências','Conte tudo uma vez e recontate apenas as posições com divergência acima da tolerância, começando pelos itens de maior valor (curva ABC). A premissa de recontagem deste plano cobre esse esforço.'],
+ ['Piloto e meta diária','Faça um piloto em 1 rua para medir a produtividade real (endereços e peças por pessoa/hora) e reajuste as premissas deste plano. Acompanhe o avanço todo dia contra a curva e decida no fim do dia (continua / reforça equipe).'],
+ ['Equipe e reserva de prazo','Inclua folga de 10% a 15% de capacidade (faltas, divergências, imprevistos). Use o sábado ou os últimos dias como reserva e mantenha pessoas treinadas de reserva. Treine todos antes e padronize o preenchimento.'],
+ ['Ajuste e governança','Defina tolerância e alçada de aprovação dos ajustes (por valor e por quantidade). Registre a causa das divergências e gere o relatório de acuracidade final. Meta de referência de mercado: acuracidade acima de 98% por item.'],
+ ['Depois do inventário geral','Passe para inventário rotativo (cíclico) pela curva ABC — por exemplo, itens A com mais frequência e C com menos. Assim o estoque se mantém confiável sem precisar parar a operação para um novo inventário geral.']
+];
+function bootInvPlan(){
+ const kp=$('#e-kp'), ch=$('#ch'); $('#e-fb').innerHTML='';
+ if(!window._PWMS){
+  kp.innerHTML='<span style="color:var(--mu);font-size:.85rem">Carregando posições…</span>'; ch.innerHTML='';
+  carregarPosWms().then(()=>{ if(cur==='ipl') bootInvPlan(); }).catch(e=>{ ch.innerHTML=`<article class="pn w2"><p style="color:var(--bad)">Erro ao carregar as posições: ${esc(e.message||e)}</p></article>`; });
+  return; }
+ const hoje=iplIso(new Date()); if(!IPL.ini||IPL.ini<hoje) IPL.ini=iplAdd(hoje,1);
+ const P=window._PWMS, lojas=[...new Set([...P.cad.map(c=>c.loja),...P.est.map(r=>r.loja)])].filter(Boolean).sort();
+ const opLj=['LT','LL'].map(l=>`<option value="${l}"${IPL.lj===l?' selected':''}>${l}${lojas.includes(l)?'':' (sem posições importadas)'}</option>`).join('');
+ const dd=iplDados(IPL.lj);
+ if(!dd){ kp.innerHTML=''; $('#e-fb').innerHTML='';
+  ch.innerHTML=`<article class="pn w2"><h3>🗓️ Plano de inventário</h3><div class="ipl-f" style="max-width:16rem;margin-bottom:.8rem"><label>Filial<select class="iplsel" data-ik="lj">${opLj}</select></label></div><p style="color:var(--mu)">Ainda não há posições da filial <b>${esc(IPL.lj)}</b> no banco. Na <b>tela inicial</b>, no bloco <b>Posições WMS</b>, selecione a pasta (ou os 3 arquivos: Estoque Posição, Mapeamento de Produto e Posições de Estoque) da filial ${esc(IPL.lj)}. Depois de importar, volte a esta aba e o plano é montado automaticamente.</p></article>`; return; }
+ const k=(l,v,s)=>`<div class="k"><span>${l}</span><b>${v}</b>${s?`<small>${s}</small>`:''}</div>`;
+ kp.innerHTML=
+  k('📍 Total de endereços',iplN(dd.tot.end),`cadastro de posições da ${esc(IPL.lj)} (rua · prédio · nível · apto)`)+
+  k('📦 Posições com estoque',iplN(dd.tot.occ),`${dd.tot.end?iplN(dd.tot.occ/dd.tot.end*100,1):0}% dos endereços ocupados`)+
+  k('⬜ Posições vazias',iplN(dd.tot.vaz),'conferência rápida (confirmar que estão vazias)')+
+  k('🧮 Total de peças',iplN(dd.tot.pec),`${iplN(dd.skus)} produtos distintos`)+
+  k('🛣️ Total de ruas',iplN(dd.nRuas),`${iplN(dd.nPred)} prédios (rua × prédio)`)+
+  k('⏱️ Esforço total','<span id="ipl-kh">—</span>','horas-pessoa, com recontagem e eficiência');
+ const inp=(key,l,tp,ex)=>`<label>${l}<input class="iplin" data-ik="${key}" type="${tp||'number'}" ${tp==='date'||tp==='text'?'':'min="0" step="any"'} value="${esc(IPL[key])}"${ex||''}></label>`;
+ ch.innerHTML=
+  `<article class="pn w2" id="ipl-cfg"><h3>🗓️ Plano de inventário — ${esc(IPL.lj)} <small style="font-weight:400;color:var(--mu)">— informe as equipes e veja o prazo</small></h3>
+   <div class="ipl-f"><label>Filial<select class="iplsel" data-ik="lj">${opLj}</select></label>${inp('ini','Início','date')}${inp('prazo','Prazo (dias corridos)')}
+    <label class="ipl-hl">👥 Pessoas necessárias<input class="iplin" data-ik="nec" type="number" min="1" step="1" id="ipl-nec" value="${esc(IPL.nec)}" placeholder="auto"></label>
+    <label class="ipl-hl">👤 Pessoas atuais<input class="iplin" data-ik="atu" type="number" min="0" step="1" value="${esc(IPL.atu)}" placeholder="informe"></label></div>
+   <details class="ipl-pm"><summary>Premissas de produtividade e calendário (ajuste depois do piloto)</summary>
+    <div class="ipl-f" style="margin-top:.6rem">${inp('hd','Horas de contagem por dia')}${inp('ef','Eficiência (%)')}${inp('tpos','Min. por endereço com estoque')}${inp('tvaz','Seg. por endereço vazio')}${inp('tpec','Seg. por peça')}${inp('rec','Recontagem (% do esforço)')}${inp('prep','Dias úteis de preparação')}${inp('fech','Dias úteis de fechamento')}
+     <label>Dias de trabalho<select class="iplsel" data-ik="dsem"><option value="6"${Number(IPL.dsem)===6?' selected':''}>Segunda a sábado</option><option value="5"${Number(IPL.dsem)===5?' selected':''}>Segunda a sexta</option></select></label>
+     <label style="grid-column:span 2">Feriados / dias sem contagem<input class="iplin" data-ik="fer" type="text" value="${esc(IPL.fer)}" placeholder="2026-12-25, 2027-01-01"></label></div>
+    <p class="mu2" style="font-size:.74rem;margin:.5rem 0 0">Os tempos são valores iniciais de referência de mercado para contagem com coletor; o ideal é medir em uma rua-piloto e corrigir aqui. O sistema já inclui a eficiência (pausas, deslocamento) e a recontagem das divergências.</p></details></article>
+   <div id="ipl-res" style="display:contents"></div>`;
+ iplCalc();
+}
+function iplCalc(){
+ const dd=iplDados(IPL.lj), box=$('#ipl-res'); if(!dd||!box) return; iplHoras(dd);
+ const kh=$('#ipl-kh'); if(kh) kh.textContent=iplN(dd.hef,0)+' h';
+ const pm=iplPMin(dd), necAuto=pm.p, nec=Number(IPL.nec)>0?Number(IPL.nec):necAuto, atu=Number(IPL.atu)>0?Number(IPL.atu):null;
+ const ne=$('#ipl-nec'); if(ne) ne.placeholder=necAuto?'mín. '+necAuto:'auto';
+ const sN=nec?iplCen(dd,nec):null, sA=atu?iplCen(dd,atu):null, hd=Number(IPL.hd)||8;
+ const st=sc=>sc?(sc.atraso<=0?`<span class="ipl-st ok">✅ dentro do prazo${sc.atraso<0?' · folga de '+(-sc.atraso)+' dia(s)':''}</span>`:`<span class="ipl-st bad">⛔ atrasa ${sc.atraso} dia(s) além de ${iplFmtL(sc.lim)}</span>`):'';
+ const card=(tit,P,sc,ex)=>sc?`<div class="ipl-sc"><h4>${tit}</h4><b class="ipl-big">${iplN(P)} pessoa(s)</b>
+   <div class="ipl-ln"><span>Contagem termina</span><b>${iplFmt(sc.fimCnt)}</b></div><div class="ipl-ln"><span>Projeto termina (c/ fechamento)</span><b>${iplFmt(sc.fim)}</b></div>
+   <div class="ipl-ln"><span>Dias úteis de contagem</span><b>${iplN(sc.nDias)}</b></div><div class="ipl-ln"><span>Ritmo por pessoa/dia</span><b>${iplN(sc.endPD)} endereços · ${iplN(sc.pecPD)} peças</b></div>
+   <div style="margin-top:.5rem">${st(sc)}</div>${ex||''}</div>`:`<div class="ipl-sc ipl-vz"><h4>${tit}</h4><p class="mu2">Informe a quantidade de pessoas para calcular o prazo.</p></div>`;
+ let exA='';
+ if(sA&&pm.p&&atu<pm.p){ const hNec=dd.hef/(atu*pm.disp); exA=`<p class="ipl-obs">Faltam <b>${pm.p-atu}</b> pessoa(s) para cumprir o prazo. Mantendo a equipe atual, cada pessoa precisaria contar cerca de <b>${iplN(hNec,1)} h/dia</b> (hoje ${iplN(hd,1)} h).</p>`; }
+ else if(sA&&pm.p&&atu>=pm.p) exA=`<p class="ipl-obs">A equipe atual já cobre o mínimo de <b>${pm.p}</b> pessoa(s) calculado para o prazo.</p>`;
+ const exN=pm.p?`<p class="ipl-obs">Mínimo calculado para o prazo: <b>${pm.p}</b> · com margem de 10%: <b>${Math.ceil(pm.p*1.1)}</b> pessoa(s) (${iplN(pm.disp)} dias úteis disponíveis para contagem).</p>`:`<p class="ipl-obs" style="color:var(--bad)">O prazo é curto demais para a preparação e o fechamento informados — aumente o prazo ou reduza essas fases.</p>`;
+ const cen=IPL.cen==='atu'&&sA?'atu':'nec', scSel=cen==='atu'?sA:sN, plano=scSel?iplPlano(dd,scSel):[];
+ const lista=[]; if(sN) lista.push({nome:'Pessoas necessárias ('+nec+')',cor:'var(--y)',sc:sN,plano:iplPlano(dd,sN)}); if(sA) lista.push({nome:'Pessoas atuais ('+atu+')',cor:'var(--bl)',sc:sA,plano:iplPlano(dd,sA)});
+ const leg=lista.map(s=>`<span style="display:inline-flex;align-items:center;gap:.3rem;margin-right:.9rem"><i style="width:14px;height:3px;border-radius:2px;background:${s.cor};display:inline-block"></i>${esc(s.nome)}</span>`).join('')+`<span style="display:inline-flex;align-items:center;gap:.3rem"><i style="width:14px;height:0;border-top:2px dashed var(--bad);display:inline-block"></i>prazo final</span>`;
+ const fase=(n,t,ini,fim,d)=>`<tr><td><b>${n}</b></td><td>${ini?iplFmt(ini)+(fim&&fim!==ini?' → '+iplFmt(fim):''):'—'}</td><td>${d}</td></tr>`;
+ const f1=scSel?[fase('1 · Preparação','',scSel.prepD[0],scSel.prepD[scSel.prepD.length-1],'Congelar cadastro e movimentações, imprimir folhas/etiquetas, treinar as equipes, piloto em 1 rua e definir o corte (cut-off) de notas.'),
+  fase('2 · Contagem por rua + recontagem',iplN(scSel.nDias),scSel.cntD[0],scSel.fimCnt,iplN(scSel.nDias)+' dia(s) úteis, '+iplN(dd.nRuas)+' ruas, contagem cega e recontagem das divergências ao fim de cada rua.'),
+  fase('3 · Fechamento','',scSel.fecD[0],scSel.fecD[scSel.fecD.length-1],'Análise das divergências, aprovação dos ajustes por alçada, lançamento no ERP/WMS e relatório de acuracidade.')].join(''):'';
+ const toggle=`<span class="seg" style="margin-left:.6rem"><button type="button" data-ipl-cen="nec" aria-pressed="${cen==='nec'}">Necessárias</button><button type="button" data-ipl-cen="atu" aria-pressed="${cen==='atu'}"${sA?'':' disabled title="Informe as pessoas atuais"'}>Atuais</button></span>`;
+ const linhas=plano.map((r,i)=>`<tr><td>${i+1}</td><td>${iplFmt(r.d)}</td><td>${esc(r.lbl)}</td><td style="text-align:right">${iplN(r.end)}</td><td style="text-align:right">${iplN(r.pec)}</td><td style="text-align:right">${iplN(r.h,1)}</td><td style="text-align:right"><b>${iplN(r.pct,0)}%</b></td></tr>`).join('');
+ box.innerHTML=
+  `<article class="pn w2"><h3>⚖️ Quanto tempo leva <small style="font-weight:400;color:var(--mu)">— ${iplN(dd.tot.end)} endereços · ${iplN(dd.tot.pec)} peças · ${iplN(dd.hef,0)} h-pessoa</small></h3>
+   <div class="ipl-cmp">${card('👥 Com as pessoas necessárias',nec,sN,exN)}${card('👤 Com as pessoas atuais',atu,sA,exA)}</div></article>`+
+  (lista.length?`<article class="pn w2"><h3>📈 Curva de avanço da contagem <small style="font-weight:400;color:var(--mu)">— % concluído por dia útil</small></h3><div style="font-size:.78rem;color:var(--mu);margin-bottom:.3rem">${leg}</div>${iplChart(dd,lista)}</article>`:'')+
+  `<article class="pn w2"><h3>🛣️ Carga por rua <small style="font-weight:400;color:var(--mu)">— horas-pessoa de contagem · número abaixo = endereços</small></h3>${iplBarRuas(dd)}</article>`+
+  (scSel?`<article class="pn w2"><h3>📅 Cronograma ${toggle} <button class="bt" type="button" id="ipl-csv" style="font-size:.72rem;padding:.15rem .55rem;margin-left:.5rem">Exportar CSV</button></h3>
+   <div class="tw"><table class="ped-tb ipl-tb"><thead><tr><th>Fase</th><th>Período</th><th>O que fazer</th></tr></thead><tbody>${f1}</tbody></table></div>
+   <div class="tw" style="max-height:420px;overflow:auto;margin-top:.7rem"><table class="ped-tb"><thead><tr><th>Dia</th><th>Data</th><th>Frente de contagem (ruas)</th><th style="text-align:right">Endereços</th><th style="text-align:right">Peças</th><th style="text-align:right">Horas-pessoa</th><th style="text-align:right">Acumulado</th></tr></thead><tbody>${linhas}</tbody></table></div>
+   <p class="mu2" style="font-size:.74rem;margin:.5rem 0 0">Sequência física por rua → prédio → nível → apto. Feriados e dias sem contagem entram em “Premissas”. A ordem dentro de cada rua pode ser ajustada pela operação sem mudar o prazo.</p></article>`:'')+
+  `<article class="pn w2"><h3>✅ Melhores práticas de inventário geral</h3><details class="ipl-pm" open><summary>Ver / recolher</summary><ol class="ipl-bp">${IPL_PRATICAS.map(([t,d])=>`<li><b>${esc(t)}.</b> ${esc(d)}</li>`).join('')}</ol></details></article>`;
+ window._iplPlano=plano; window._iplSc=scSel;
+}
+let _iplT=null;
+document.addEventListener('input',e=>{ const el=e.target.closest('.iplin'); if(!el||cur!=='ipl') return; clearTimeout(_iplT); _iplT=setTimeout(()=>{ IPL[el.dataset.ik]=el.type==='number'&&el.value!==''?Number(el.value):el.value; if(el.dataset.ik==='ini'&&!el.value) IPL.ini=''; iplSave(); iplCalc(); },300); });
+document.addEventListener('change',e=>{ const el=e.target.closest('.iplsel'); if(!el||cur!=='ipl') return; IPL[el.dataset.ik]=el.dataset.ik==='dsem'?Number(el.value):el.value; iplSave(); if(el.dataset.ik==='lj') _iplCache=null; bootInvPlan(); });
+document.addEventListener('click',e=>{ if(cur!=='ipl') return;
+ const c=e.target.closest('[data-ipl-cen]'); if(c&&!c.disabled){ IPL.cen=c.dataset.iplCen; iplSave(); iplCalc(); return; }
+ if(e.target.closest('#ipl-csv')){ const pl=window._iplPlano||[]; const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const cab=['Dia','Data','Frente de contagem','Endereços','Peças','Horas-pessoa','Acumulado %'], lin=pl.map((r,i)=>[i+1,iplFmtL(r.d),r.lbl,Math.round(r.end),Math.round(r.pec),r.h.toFixed(1).replace('.',','),Math.round(r.pct)]);
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['﻿'+[cab.map(q).join(';'),...lin.map(l=>l.map(q).join(';'))].join('\n')],{type:'text/csv;charset=utf-8'})); a.download='cronograma-inventario-'+IPL.lj+'.csv'; a.click(); URL.revokeObjectURL(a.href); } });
 
 // ═══════════════════════════════════════════════════════
 // POSIÇÕES WMS — onde cada produto está, posições, mapeamento × estoque e WMS × ERP
@@ -3896,11 +4089,11 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{if(e.target.id=='q'){S[cur].q=e.target.value;S[cur].pg=0;render()}});
 document.addEventListener('change',e=>{const el=e.target.closest('.fsel');if(el){S[cur].sel[el.dataset.k]=el.value;S[cur].pg=0;render()}});
 const themeBtn=()=>{$('#th').textContent=document.documentElement.dataset.t=='dark'?'Tema claro':'Tema escuro'};
-window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if((h=='ov'||h=='ce'||h=='end'||h=='wms'||h=='pwms'||h=='neg'||TB[h])&&h!=cur)go(h)});
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if((h=='ov'||h=='ce'||h=='end'||h=='wms'||h=='pwms'||h=='ipl'||h=='neg'||TB[h])&&h!=cur)go(h)});
 themeBtn();
 if(window._pendGE){ Object.entries(window._pendGE).forEach(([k,v])=>{ if(k in GF) GF[k]=v; }); window._pendGE=null; }
 window._goE=(tab,gf)=>{ Object.keys(GF).forEach(k=>{GF[k]=''}); Object.entries(gf||{}).forEach(([k,v])=>{ if(k in GF) GF[k]=v; }); return go(tab); };
-const _okT=h=>h=='ov'||h=='ce'||h=='end'||h=='wms'||h=='pwms'||h=='neg'||TB[h];let h0=location.hash.slice(1);if(!_okT(h0)){try{h0=localStorage.getItem('lt-tab-e')||''}catch(e){h0=''}}go(_okT(h0)?h0:'ov');
+const _okT=h=>h=='ov'||h=='ce'||h=='end'||h=='wms'||h=='pwms'||h=='ipl'||h=='neg'||TB[h];let h0=location.hash.slice(1);if(!_okT(h0)){try{h0=localStorage.getItem('lt-tab-e')||''}catch(e){h0=''}}go(_okT(h0)?h0:'ov');
 }
 // ══════════════════════════════════════════════════════════════
 // ESTOQUE — importação, carga Supabase, renderização
