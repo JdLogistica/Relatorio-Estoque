@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261130-1554">
+<meta name="version" content="20261130-1627">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1181,6 +1181,12 @@ async function _dvLojaErica(D){
     // (itens que saíram do pedido deixam de aparecer; quantidade, saldo e valor vêm do pedido)
     const marca=new Map(); D.dv.forEach(r=>{ const c=String(r.p||'').trim(); if(c&&r.m&&!marca.has(c)) marca.set(c,r.m); });
     const atuais=all.map(t=>{ const c=String(t.cod_produto||'').trim(); return {p:c,d:String(t.descricao||'').trim(),m:String(t.marca||'').trim()||marca.get(c)||'',q:Number(t.qtde)||0,s:Number(t.saldo)||0,v:Number(t.total)||0,lj:t.loja,ped:String(D.meta.pd)}; });
+    // evolução: o que a planilha da Erica trazia × o que o pedido tem hoje, por produto
+    try{ const agg=arr=>{ const mm=new Map(); arr.forEach(r=>{ const k=String(r.p||'').trim(); const o=mm.get(k)||{d:r.d,m:r.m,lj:r.lj,s:r.s,q:0,v:0}; o.q+=Number(r.q)||0; o.v+=Number(r.v)||0; mm.set(k,o); }); return mm; };
+      const E0=agg(D.dv), A0=agg(atuais);
+      D.dvEvo=[...new Set([...E0.keys(),...A0.keys()])].filter(Boolean).map(k=>{ const e=E0.get(k), a=A0.get(k), x=a||e, eq=e?e.q:0, ev=e?e.v:0, q=a?a.q:0, v=a?a.v:0;
+        return {p:k,d:x.d,m:(a&&a.m)||(e&&e.m)||'',lj:a?a.lj:(lojas.length===1?lojas[0]:''),eq,ev,q,v,red:ev-v,s:x.s,ex:!e?'Novo no pedido':!a?'Saiu do pedido':q<eq?'Reduzido':q>eq?'Aumentou':'Mantido'}; })
+        .sort((x,y)=>y.red-x.red); }catch(e){ console.warn('[divergências: evolução]',e); }
     D.dv.length=0; atuais.forEach(r=>D.dv.push(r));
   }catch(e){ console.warn('[divergências: filial]',e); }
 }
@@ -3037,13 +3043,28 @@ function buildFilters(){
   '<div class="fa"><button id="clr" class="bt" type="button">Limpar filtros</button><button id="exp" class="bt" type="button">Exportar Excel</button></div>';
 }
 function syncFilters(){const s=S[cur];$('#q').value=s.q;document.querySelectorAll('.fsel').forEach(e=>e.value=s.sel[e.dataset.k]||'')}
+// ── Divergências: evolução do relatório da Erica × pedido hoje ──
+function dvEvoHtml(){
+ const R=(D.dvEvo||[]).filter(r=>gfPass(r,'dv')); if(!R.length) return '';
+ const S=f=>R.reduce((x,r)=>x+f(r),0), ev=S(r=>r.ev), v=S(r=>r.v), red=ev-v, saiu=R.filter(r=>r.ex==='Saiu do pedido'), rdz=R.filter(r=>r.ex==='Reduzido');
+ const pc=(a,b)=>b?(a/b*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%':'—';
+ const kp=kpiHtml([['No relatório da Erica',BRL(ev),N(S(r=>r.eq))+' peças · '+N(R.filter(r=>r.eq>0).length)+' itens'],['Hoje no pedido',BRL(v),N(S(r=>r.q))+' peças · '+N(R.filter(r=>r.q>0).length)+' itens'],['Redução',BRL(red),pc(red,ev)+' do valor do relatório'],['Itens que saíram do pedido',N(saiu.length),BRL(saiu.reduce((x,r)=>x+r.ev,0))],['Itens com qtde reduzida',N(rdz.length),BRL(rdz.reduce((x,r)=>x+r.red,0))+' a menos']]);
+ const cor={'Saiu do pedido':'ok','Reduzido':'ok','Mantido':'','Aumentou':'bad','Novo no pedido':'bad'};
+ const rows=R.slice(0,300).map(r=>`<tr><td>${esc(r.lj||'—')}</td><td><b>${esc(r.p)}</b></td><td>${esc(r.d)}</td><td>${esc(r.m||'—')}</td><td class="r">${N(r.eq)}</td><td class="r">${BRL(r.ev)}</td><td class="r">${N(r.q)}</td><td class="r">${BRL(r.v)}</td><td class="r"><b>${BRL(r.red)}</b></td><td class="r">${pc(r.red,r.ev)}</td><td>${bd(esc(r.ex),cor[r.ex]||'')}</td></tr>`).join('');
+ return `<article class="pn w2" style="margin-bottom:.8rem"><h3>📉 Evolução — relatório da Erica × pedido hoje <small style="font-weight:400;color:var(--mu)">— por produto, maior redução primeiro${R.length>300?' · mostrando 300 de '+N(R.length):''}</small> <button type="button" class="bt" id="dv-evo-csv" style="float:right;font-size:.75rem;padding:.2rem .6rem">Exportar Excel</button></h3>`+
+  `<div class="kp" style="margin-bottom:.6rem">${kp}</div><div class="tw" style="max-height:420px;overflow:auto"><table class="ped-tb"><thead><tr><th>Filial</th><th>Produto</th><th>Descrição</th><th>Marca</th><th class="r">Qtde Erica</th><th class="r">Valor Erica</th><th class="r">Qtde hoje</th><th class="r">Valor hoje</th><th class="r">Redução (R$)</th><th class="r">Redução %</th><th>Situação</th></tr></thead><tbody>${rows}</tbody></table></div></article>`;
+}
+document.addEventListener('click',e=>{ if(!e.target.closest('#dv-evo-csv')) return;
+ const R=(D.dvEvo||[]).filter(r=>gfPass(r,'dv')), q=x=>'"'+String(x??'').replace(/"/g,'""')+'"', m=x=>'R$ '+(x||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}), pc=(a,b)=>b?(a/b*100).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%':'';
+ const lin=[['Filial','Produto','Descrição','Marca','Qtde Erica','Valor Erica','Qtde hoje','Valor hoje','Redução (R$)','Redução %','Situação'],...R.map(r=>[r.lj,r.p,r.d,r.m,r.eq,m(r.ev),r.q,m(r.v),m(r.red),pc(r.red,r.ev),r.ex])].map(l=>l.map(q).join(';')).join('\r\n');
+ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\ufeff'+lin],{type:'text/csv;charset=utf-8'})); a.download='divergencia-evolucao-erica-x-pedido.csv'; a.click(); URL.revokeObjectURL(a.href); });
 function render(){
  if(cur=='ov')return;
  const t=TB[cur],rs=filtered(cur),n=nFilters(cur);
  $('#e-kp').innerHTML=(t.note?`<p class="nt">${t.note()}</p>`:'')+kpiHtml(t.kpi(rs));
  t.ch.forEach((c,i)=>{const el=$('#c'+i);draw(cur,c,el)});
  document.querySelectorAll('[data-hm]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.hm==hm));
- $('#e-tb').innerHTML=tableHtml(rs);
+ $('#e-tb').innerHTML=(cur==='dv'?dvEvoHtml():'')+tableHtml(rs);
  const c=$('#clr');c.disabled=!n;c.textContent=n?`Limpar filtros (${n})`:'Limpar filtros';
 }
 function overview(){
