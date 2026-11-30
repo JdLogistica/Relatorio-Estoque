@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261130-0822">
+<meta name="version" content="20261130-0941">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -618,6 +618,12 @@ table th.r button,table th[style*="text-align:right"] button{justify-content:cen
       <p>Histórico de pedidos LT &amp; LL, vendedores, clientes, transportadoras e Pareto</p>
       <span class="tag">PEDDOSLT + PEDIDOSLL</span>
     </button>
+    <button class="home-card" onclick="irAba('p','cal')">
+      <span class="ic">📅</span>
+      <h2>Calendário de férias</h2>
+      <p>Férias, folgas e ausências da equipe, por funcionário e por ano</p>
+      <span class="tag">EQUIPE · FÉRIAS E FOLGAS</span>
+    </button>
   </div>
   <!-- ═══ Bloco de importação de planilhas ═══ -->
   <div class="imp-bloco" id="imp-bloco">
@@ -1025,6 +1031,16 @@ function openSection(s){
   try{localStorage.setItem('lt-sec',s)}catch(e){}
   if(s==='home'){ try{history.replaceState(null,'','#home')}catch(e){} }
   else { let t=''; try{t=localStorage.getItem('lt-tab-'+s)||''}catch(e){} try{history.replaceState(null,'','#'+(t||s))}catch(e){} }
+}
+
+// abre uma aba específica de Estoque ('e') ou Pedidos ('p') a partir da tela inicial
+function irAba(sec,tab){
+  try{ localStorage.setItem('lt-tab-'+sec,tab); }catch(e){}
+  const ja=sec==='e'?_bootedE:_bootedP;
+  if(sec==='e') window._pendGE={};
+  openSection(sec);
+  const go2=sec==='e'?window._goE:window._goP;
+  if(ja&&typeof go2==='function'){ if(sec==='e'){ window._pendGE=null; go2(tab,{}); } else go2(tab); }
 }
 
 // ── Detalhe do pedido: itens + etapas (abre ao clicar numa linha de pedido) ──
