@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261130-1452">
+<meta name="version" content="20261130-1500">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1223,6 +1223,12 @@ async function prepararEstoqueE(D){
       D.sl.forEach(r=>{ const w=wmsDe(r.lj,r.r,r.s); r.wq=w.q; r.cw=w.cw; r.wp=w.pos; });
       D.wmsOnly=wmsSemErp(rows).map(o=>({c:o.cw?'(WMS) '+o.cw:'—',r:o.ref,lj:o.lj,d:o.d,m:'',l:'',s:0,w:0,cv:'',pv:0,cu:0,wq:o.q,wx:WX[4],wp:[...o.pos].join(', '),cw:o.cw||'',_soWms:true}));
     }catch(e){ console.warn('[saldo WMS]',e); D.wmsOnly=[]; }
+    // divergências: locação do ERP e posição(ões) do WMS de cada item (cruza pela filial + código do produto/Danfe)
+    try{ const mp=new Map(), cod=v=>String(v==null?'':v).trim();
+      rows.forEach(r=>{ [r.c,r.r].forEach(c=>{ const k=r.lj+'|'+cod(c); if(cod(c)&&!mp.has(k)) mp.set(k,r); }); });
+      (D.dv||[]).forEach(x=>{ const p=cod(x.p); let s=mp.get((x.lj||'')+'|'+p); if(!s&&!x.lj) s=rows.find(r=>cod(r.c)===p||cod(r.r)===p);
+        x.le=s?(s.l||''):''; x.lw=s?(s.wp||''):''; });
+    }catch(e){ console.warn('[divergências: locação]',e); }
     // estoque negativo (relatório do ERP) — cruzado com o saldo do WMS pelo Cód. Danfe
     try{ const NG=await carregarEstoqueNeg();
       try{ await carregarCompras(); window._comprasErro=false; }catch(e1){ console.warn('[compras]',e1); window._COMPRAS=[]; window._comprasErro=true; }
@@ -2842,7 +2848,7 @@ sp:{n:'Estoques',rows:D.sp.concat(D.wmsOnly||[]),s:['c','r','cw','d','m'],ph:'Bu
 dv:{n:'Divergências',rows:D.dv,s:['p','d','m','ped'],ph:'Buscar produto, descrição, marca ou pedido',
  f:[['st','Situação do saldo']],
  note:()=>`Pedido ${D.meta.pd} · Vendedor ${D.meta.ve} · Entrega ${D.meta.en}`+(D.dv.some(r=>r.ped&&String(r.ped)!==String(D.meta.pd))?' · + itens dos pedidos “Não separar” / “Divergência de estoque” das filiais fora da planilha':''),
- col:[['lj','Filial'],['ped','Pedido'],['p','Produto'],['d','Descrição'],['m','Marca'],['q','Qtde. pedida','r',r=>N(r.q)],['s','Saldo','r',r=>N(r.s)],['v','Total','r',r=>BRL(r.v)],['st','Situação','',r=>bd(r.st,r.st=='Sem saldo'?'bad':r.st=='Saldo parcial'?'wn':'ok')]],
+ col:[['lj','Filial'],['ped','Pedido'],['p','Produto'],['d','Descrição'],['m','Marca'],['le','Locação ERP','',r=>r.le?esc(r.le):'—'],['lw','Locação WMS','',r=>r.lw?esc(r.lw):'—'],['q','Qtde. pedida','r',r=>N(r.q)],['s','Saldo','r',r=>N(r.s)],['v','Total','r',r=>BRL(r.v)],['st','Situação','',r=>bd(r.st,r.st=='Sem saldo'?'bad':r.st=='Saldo parcial'?'wn':'ok')]],
  kpi:rs=>{const z=rs.filter(r=>r.st=='Sem saldo').length,p=rs.filter(r=>r.st=='Saldo parcial').length;
   return[['Valor total',BRL(sum(rs,'v')),N(sum(rs,'q'))+' peças pedidas'],['Itens divergentes',N(rs.length)],['Sem saldo',N(z),PC(z,rs.length)+' dos itens'],['Saldo parcial',N(p),PC(p,rs.length)+' dos itens']]},
  ch:[{t:'Valor por marca (Pareto 80/20)',k:'m',v:'v',fmt:BRL,pr:1,nm:'marcas'},{t:'Situação do saldo',k:'st',type:'donut',col:{'Sem saldo':'var(--bad)','Saldo parcial':'var(--y)','Saldo suficiente':'var(--ok)'}},{t:'Pareto do valor por marca (80/20)',k:'m',v:'v',fmt:BRL,type:'pareto',nm:'marcas'},{t:'Pareto do valor por item (80/20)',k:'pl',v:'v',fmt:BRL,type:'pareto',nm:'itens',lab:k=>k.split(' ')[0]}]},
