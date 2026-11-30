@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261130-1500">
+<meta name="version" content="20261130-1511">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -2795,6 +2795,9 @@ const PCT=(a,b)=>(b?a/b*100:0).toLocaleString('pt-BR',{maximumFractionDigits:1})
 const PC=(a,b)=>(b?Math.round(a/b*100):0)+'%';
 const sum=(rs,k)=>rs.reduce((a,r)=>a+r[k],0);
 const bd=(t,c)=>`<span class="bd ${c}">${t}</span>`;
+// curva 80/20 por valor: ordena por valor, soma o acumulado e marca A (até 80% do valor) / B (20% restante)
+function abcValor(rs){ const o=rs.slice().sort((a,b)=>(b.v||0)-(a.v||0)), tot=o.reduce((s,r)=>s+(r.v||0),0); let ac=0,nA=0;
+ o.forEach(r=>{ const antes=tot?ac/tot*100:0; ac+=r.v||0; r._pv=tot?Math.round((r.v||0)/tot*1000)/10:0; r._ac=tot?Math.round(ac/tot*1000)/10:0; r._cl=antes<80?'A':'B'; if(r._cl==='A') nA++; }); return nA; }
 const FX=['Zerado','1 peça','2 a 5','6 a 10','11 a 50','Mais de 50'];
 const band=e=>e===0?FX[0]:e===1?FX[1]:e<=5?FX[2]:e<=10?FX[3]:e<=50?FX[4]:FX[5];
 
@@ -2848,9 +2851,10 @@ sp:{n:'Estoques',rows:D.sp.concat(D.wmsOnly||[]),s:['c','r','cw','d','m'],ph:'Bu
 dv:{n:'Divergências',rows:D.dv,s:['p','d','m','ped'],ph:'Buscar produto, descrição, marca ou pedido',
  f:[['st','Situação do saldo']],
  note:()=>`Pedido ${D.meta.pd} · Vendedor ${D.meta.ve} · Entrega ${D.meta.en}`+(D.dv.some(r=>r.ped&&String(r.ped)!==String(D.meta.pd))?' · + itens dos pedidos “Não separar” / “Divergência de estoque” das filiais fora da planilha':''),
- col:[['lj','Filial'],['ped','Pedido'],['p','Produto'],['d','Descrição'],['m','Marca'],['le','Locação ERP','',r=>r.le?esc(r.le):'—'],['lw','Locação WMS','',r=>r.lw?esc(r.lw):'—'],['q','Qtde. pedida','r',r=>N(r.q)],['s','Saldo','r',r=>N(r.s)],['v','Total','r',r=>BRL(r.v)],['st','Situação','',r=>bd(r.st,r.st=='Sem saldo'?'bad':r.st=='Saldo parcial'?'wn':'ok')]],
- kpi:rs=>{const z=rs.filter(r=>r.st=='Sem saldo').length,p=rs.filter(r=>r.st=='Saldo parcial').length;
-  return[['Valor total',BRL(sum(rs,'v')),N(sum(rs,'q'))+' peças pedidas'],['Itens divergentes',N(rs.length)],['Sem saldo',N(z),PC(z,rs.length)+' dos itens'],['Saldo parcial',N(p),PC(p,rs.length)+' dos itens']]},
+ col:[['lj','Filial'],['ped','Pedido'],['p','Produto'],['d','Descrição'],['m','Marca'],['le','Locação ERP','',r=>r.le?esc(r.le):'—'],['lw','Locação WMS','',r=>r.lw?esc(r.lw):'—'],['q','Qtde. pedida','r',r=>N(r.q)],['s','Saldo','r',r=>N(r.s)],['v','Total','r',r=>BRL(r.v)],['_pv','% do valor','r',r=>(r._pv||0).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%'],['_ac','% acumulado','r',r=>(r._ac||0).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%'],['_cl','Classe 80/20','',r=>r._cl=='A'?bd('A · 80% do valor','wn'):bd('B · 20% restante','')],['st','Situação','',r=>bd(r.st,r.st=='Sem saldo'?'bad':r.st=='Saldo parcial'?'wn':'ok')]],
+ abc:abcValor,
+ kpi:rs=>{const nA=abcValor(rs),z=rs.filter(r=>r.st=='Sem saldo').length,p=rs.filter(r=>r.st=='Saldo parcial').length;
+  return[['Valor total',BRL(sum(rs,'v')),N(sum(rs,'q'))+' peças pedidas'],['Itens divergentes',N(rs.length)],['Classe A · 80% do valor',N(nA),PC(nA,rs.length)+' dos itens'],['Sem saldo',N(z),PC(z,rs.length)+' dos itens'],['Saldo parcial',N(p),PC(p,rs.length)+' dos itens']]},
  ch:[{t:'Valor por marca (Pareto 80/20)',k:'m',v:'v',fmt:BRL,pr:1,nm:'marcas'},{t:'Situação do saldo',k:'st',type:'donut',col:{'Sem saldo':'var(--bad)','Saldo parcial':'var(--y)','Saldo suficiente':'var(--ok)'}},{t:'Pareto do valor por marca (80/20)',k:'m',v:'v',fmt:BRL,type:'pareto',nm:'marcas'},{t:'Pareto do valor por item (80/20)',k:'pl',v:'v',fmt:BRL,type:'pareto',nm:'itens',lab:k=>k.split(' ')[0]}]},
 sl:{n:'Sem locação',rows:D.sl,s:['c','r','cw','d','m'],ph:'Buscar código, Danfe (LL/LT), cód. WMS, descrição ou marca',
  f:[],
@@ -2860,6 +2864,7 @@ sl:{n:'Sem locação',rows:D.sl,s:['c','r','cw','d','m'],ph:'Buscar código, Dan
 };
 Object.values(TB).forEach(t=>t.rows.forEach(r=>{r._s=t.s.map(k=>r[k]).join(' ').toLowerCase()}));
 const S={};Object.keys(TB).forEach(k=>S[k]={q:'',sel:{},so:null,pg:0});
+S.dv.so=['v',-1]; // Divergências: maior valor primeiro (a curva 80/20 depende dessa ordem)
 // ── Filtros gerais: Visão geral e Controle de Estoque ─────────────────────────
 // Filtros gerais da seção Estoque: valem para TODAS as abas (tabelas, KPIs e gráficos)
 const GF={lj:'',cod:'',desc:'',m:'',loc:'',lc:'',pr:'',dp:''}; // dp = período escolhido no histórico de divergências (AAAA-MM ou AAAA-MM-DD)
@@ -3010,6 +3015,7 @@ function heat(el){
 }
 function tableHtml(rs){
  const t=TB[cur],s=S[cur],P=25;
+ if(t.abc) t.abc(rs);
  if(s.so){const[k,d]=s.so;rs=rs.slice().sort((a,b)=>_cmpDir(a[k],b[k],d))}
  const pages=Math.max(1,Math.ceil(rs.length/P));s.pg=Math.min(s.pg,pages-1);const from=s.pg*P;
  const head=t.col.map(([k,l,a,f,sk])=>{const key=sk||k,on=s.so&&s.so[0]==key;
@@ -4215,8 +4221,11 @@ document.addEventListener('click',e=>{
  if(b=t.closest('[data-pg]')){S[cur].pg+=+b.dataset.pg;render();return $('#e-tb').scrollIntoView({block:'nearest'})}
  if(t.closest('#clr')){S[cur]={q:'',sel:{},so:S[cur].so,pg:0};syncFilters();return render()}
  if(t.closest('#exp')){
-  const q=v=>'"'+String(v).replace(/"/g,'""')+'"',c=TB[cur].col,rs=filtered(cur);
-  const csv=[c.map(x=>q(x[1])).join(';'),...rs.map(r=>c.map(x=>q(r[x[0]])).join(';'))].join('\r\n');
+  const q=v=>'"'+String(v).replace(/"/g,'""')+'"',c=TB[cur].col; let rs=filtered(cur);
+  if(TB[cur].abc) TB[cur].abc(rs); const so=S[cur].so; if(so) rs=rs.slice().sort((x,y)=>_cmpDir(x[so[0]],y[so[0]],so[1]));
+  const pc=v=>(v||0).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
+  const vv=(r,k)=>k==='v'&&TB[cur].abc?'R$ '+(r.v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):k==='_pv'||k==='_ac'?pc(r[k]):k==='_cl'?(r._cl=='A'?'A · 80% do valor':'B · 20% restante'):r[k];
+  const csv=[c.map(x=>q(x[1])).join(';'),...rs.map(r=>c.map(x=>q(vv(r,x[0]))).join(';'))].join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download=`lojao-${cur}.csv`;a.click();return URL.revokeObjectURL(a.href)}
  // theme handled globally
 });
