@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261130-1136">
+<meta name="version" content="20261130-1452">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1664,6 +1664,96 @@ try{
 
 // ---- Upload individual por arquivo (LT / LL) ----
 
+// ══ Exportação para Excel (.xlsx) — gerador próprio, sem biblioteca ══════════════════════
+// Todos os botões "Exportar" geram o texto CSV de sempre; aqui ele é interceptado e convertido
+// numa planilha formatada (cabeçalho amarelo do painel, datas/números/moeda tipados, filtro, linha fixa).
+const _XL={
+  crcT:null,
+  crc(b){ let t=_XL.crcT; if(!t){ t=_XL.crcT=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; t[n]=c>>>0; } } let c=0xFFFFFFFF; for(let i=0;i<b.length;i++) c=t[(c^b[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; },
+  zip(files){ // files: [[nome, Uint8Array]] — método "store" (sem compressão)
+    const enc=new TextEncoder(), parts=[], cen=[]; let off=0; const d=new Date(), dt=((d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1))&0xFFFF, dd=(((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate())&0xFFFF;
+    files.forEach(([nm,data])=>{ const n=enc.encode(nm), crc=_XL.crc(data), h=new DataView(new ArrayBuffer(30));
+      h.setUint32(0,0x04034b50,true); h.setUint16(4,20,true); h.setUint16(6,0x0800,true); h.setUint16(8,0,true); h.setUint16(10,dt,true); h.setUint16(12,dd,true); h.setUint32(14,crc,true); h.setUint32(18,data.length,true); h.setUint32(22,data.length,true); h.setUint16(26,n.length,true); h.setUint16(28,0,true);
+      parts.push(new Uint8Array(h.buffer),n,data);
+      const c=new DataView(new ArrayBuffer(46)); c.setUint32(0,0x02014b50,true); c.setUint16(4,20,true); c.setUint16(6,20,true); c.setUint16(8,0x0800,true); c.setUint16(10,0,true); c.setUint16(12,dt,true); c.setUint16(14,dd,true); c.setUint32(16,crc,true); c.setUint32(20,data.length,true); c.setUint32(24,data.length,true); c.setUint16(28,n.length,true); c.setUint32(42,off,true);
+      cen.push(new Uint8Array(c.buffer),n); off+=30+n.length+data.length; });
+    let cl=0; cen.forEach(x=>cl+=x.length); const e=new DataView(new ArrayBuffer(22)); e.setUint32(0,0x06054b50,true); e.setUint16(8,files.length,true); e.setUint16(10,files.length,true); e.setUint32(12,cl,true); e.setUint32(16,off,true);
+    return new Blob([...parts,...cen,new Uint8Array(e.buffer)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}); },
+  x(s){ return String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); },
+  col(i){ let s=''; for(i++;i>0;i=Math.floor((i-1)/26)) s=String.fromCharCode(65+(i-1)%26)+s; return s; },
+  csv(t){ // texto CSV (';' e aspas) → matriz
+    if(t.charCodeAt(0)===0xFEFF) t=t.slice(1); const R=[]; let r=[],c='',q=false;
+    for(let i=0;i<t.length;i++){ const ch=t[i];
+      if(q){ if(ch==='"'){ if(t[i+1]==='"'){ c+='"'; i++; } else q=false; } else c+=ch; }
+      else if(ch==='"') q=true; else if(ch===';'){ r.push(c); c=''; } else if(ch==='\n'||ch==='\r'){ if(ch==='\r'&&t[i+1]==='\n') i++; r.push(c); c=''; R.push(r); r=[]; } else c+=ch; }
+    if(c!==''||r.length){ r.push(c); R.push(r); } return R; },
+  TXT:/^(c[óo]d|pedido$|endere[çc]o(?![a-zà-ú])|posi[çc][ãa]o(?![a-zà-ú])|rua(?![a-zà-ú])|pr[ée]dio(?![a-zà-ú])|n[íi]vel|apto|seq$|nf|danfe|cnpj|cpf|ref|c[óo]digo)/i,
+  serial(y,m,d,hh,mi,ss){ return (Date.UTC(y,m-1,d)-Date.UTC(1899,11,30))/864e5+((hh||0)*3600+(mi||0)*60+(ss||0))/86400; },
+  tipa(v,txtCol){ // → {k:'s'|'n'|'d'|'dt'|'p'|'m', v, dec}
+    if(v==null||v==='') return {k:'e'}; let m;
+    if((m=v.match(/^(\d{2})\/(\d{2})\/(\d{4})$/))) return {k:'d',v:_XL.serial(+m[3],+m[2],+m[1])};
+    if((m=v.match(/^(\d{4})-(\d{2})-(\d{2})$/))) return {k:'d',v:_XL.serial(+m[1],+m[2],+m[3])};
+    if((m=v.match(/^(\d{2})\/(\d{2})\/(\d{4}),? (\d{2}):(\d{2})(?::(\d{2}))?$/))) return {k:'dt',v:_XL.serial(+m[3],+m[2],+m[1],+m[4],+m[5],+(m[6]||0))};
+    if((m=v.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?/))) return {k:'dt',v:_XL.serial(+m[1],+m[2],+m[3],+m[4],+m[5],+(m[6]||0))};
+    if(txtCol) return {k:'s',v};
+    if((m=v.match(/^R\$\s?(-?[\d.]+(?:,\d+)?)$/))){ const n=parseFloat(m[1].replace(/\./g,'').replace(',','.')); if(isFinite(n)) return {k:'m',v:n}; }
+    if((m=v.match(/^(-?\d+(?:[.,]\d+)?)\s?%$/))) return {k:'p',v:parseFloat(m[1].replace(',','.'))/100,dec:(m[1].split(/[.,]/)[1]||'').length};
+    if(/^-?(0|[1-9]\d{0,14})$/.test(v)) return {k:'n',v:+v,dec:0};
+    if(/^-?(0|[1-9]\d{0,2})(\.\d{3})+$/.test(v)) return {k:'n',v:+v.replace(/\./g,''),dec:0};
+    if(/^-?(0|[1-9]\d{0,2})(\.\d{3})*,\d+$/.test(v)) return {k:'n',v:parseFloat(v.replace(/\./g,'').replace(',','.')),dec:v.split(',')[1].length};
+    if(/^-?(0|[1-9]\d*),\d+$/.test(v)) return {k:'n',v:parseFloat(v.replace(',','.')),dec:v.split(',')[1].length};
+    if(/^-?(0|[1-9]\d*)\.\d+$/.test(v)) return {k:'n',v:parseFloat(v),dec:Math.min(v.split('.')[1].length,4)};
+    return {k:'s',v}; },
+  bytes(csvTxt,aba){
+    const M=_XL.csv(csvTxt).filter(r=>r.some(c=>c!=='')); if(!M.length) M.push(['(sem dados)']);
+    const H=M[0], nC=Math.max(...M.map(r=>r.length)), body=M.slice(1), nR=body.length;
+    const txtCol=H.map(h=>_XL.TXT.test(String(h).trim())); while(txtCol.length<nC) txtCol.push(false);
+    const T=body.map(r=>Array.from({length:nC},(_,j)=>_XL.tipa(r[j],txtCol[j])));
+    // formato de número por coluna: casas decimais = maior número encontrado
+    const dec=Array(nC).fill(0); T.forEach(r=>r.forEach((c,j)=>{ if(c.k==='n'&&c.dec>dec[j]) dec[j]=c.dec; if(c.k==='p'&&c.dec>dec[j]) dec[j]=c.dec; }));
+    const FM={}, fmts=[]; const nf=code=>{ if(!(code in FM)){ FM[code]=164+fmts.length; fmts.push(code); } return FM[code]; };
+    const xfs=[{f:0,b:1,fo:0,fi:0,al:''}], XI={}; // 0 = texto; 1 = cabeçalho
+    xfs.push({f:0,b:1,fo:1,fi:2,al:'<alignment horizontal="left" vertical="center" wrapText="1"/>'});
+    const xi=(k,j)=>{ let code; if(k==='d') code='dd/mm/yyyy'; else if(k==='dt') code='dd/mm/yyyy hh:mm'; else if(k==='m') code='"R$" #,##0.00'; else if(k==='p') code=dec[j]>0?'0.'+'0'.repeat(Math.min(dec[j],2))+'%':'0%'; else code=dec[j]>0?'#,##0.'+'0'.repeat(dec[j]):'#,##0';
+      if(!(code in XI)){ XI[code]=xfs.length; xfs.push({f:nf(code),b:1,fo:0,fi:0,al:(k==='d'||k==='dt')?'<alignment horizontal="center"/>':''}); } return XI[code]; };
+    // larguras
+    const W=H.map(h=>Math.min(46,String(h).length*1.1+3)); while(W.length<nC) W.push(10);
+    T.slice(0,2000).forEach(r=>r.forEach((c,j)=>{ const l=c.k==='s'?c.v.length:c.k==='d'?10:c.k==='dt'?16:c.k==='e'?0:String(c.v).length+(c.k==='n'?Math.floor(String(c.v).length/3):2); if(l+2>W[j]) W[j]=Math.min(46,l+2); }));
+    let sd='';
+    const cell=(r,j,v,s)=>`<c r="${_XL.col(j)}${r}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${_XL.x(v)}</t></is></c>`;
+    sd+=`<row r="1" ht="24" customHeight="1">`+Array.from({length:nC},(_,j)=>cell(1,j,H[j]??'',1)).join('')+`</row>`;
+    T.forEach((r,i)=>{ const n=i+2; sd+=`<row r="${n}">`+r.map((c,j)=>{ const a=_XL.col(j)+n;
+      if(c.k==='e') return `<c r="${a}" s="0"/>`; if(c.k==='s') return cell(n,j,c.v,0);
+      return `<c r="${a}" s="${xi(c.k,j)}"><v>${c.v}</v></c>`; }).join('')+`</row>`; });
+    const last=_XL.col(nC-1)+(nR+1);
+    const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${W.map((w,j)=>`<col min="${j+1}" max="${j+1}" width="${w.toFixed(1)}" customWidth="1"/>`).join('')}</cols><sheetData>${sd}</sheetData><autoFilter ref="A1:${last}"/></worksheet>`;
+    const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${fmts.length?`<numFmts count="${fmts.length}">${fmts.map((c,i)=>`<numFmt numFmtId="${164+i}" formatCode="${_XL.x(c)}"/>`).join('')}</numFmts>`:''}<fonts count="2"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FF111111"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF5C518"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFD9D6C8"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.length}">${xfs.map(x=>`<xf numFmtId="${x.f}" fontId="${x.fo}" fillId="${x.fi}" borderId="${x.b}" xfId="0" applyFont="1" applyFill="1" applyBorder="1"${x.f?' applyNumberFormat="1"':''}${x.al?' applyAlignment="1">'+x.al+'</xf>':'/>'}`).join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+    const nm=_XL.x(String(aba||'Dados').replace(/[\[\]\*\?\/\\:]/g,' ').trim().slice(0,31)||'Dados');
+    const E=new TextEncoder(), F=(n,s)=>[n,E.encode(s)];
+    return _XL.zip([F('[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'),
+      F('_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'),
+      F('xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${nm}" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'${nm.replace(/'/g,"''")}'!$A$1:$${_XL.col(nC-1)}$${nR+1}</definedName></definedNames></workbook>`),
+      F('xl/_rels/workbook.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'),
+      F('xl/styles.xml',styles), F('xl/worksheets/sheet1.xml',sheet)]);
+  }
+};
+function xlsxDeCsv(csvTxt,nomeArq){
+  const blob=_XL.bytes(csvTxt,nomeArq.replace(/[-_]+/g,' ').replace(/^./,c=>c.toUpperCase()));
+  const a=document.createElement('a'); a.href=_XL._cob(blob); a.download=nomeArq+'.xlsx'; _XL._clk.call(a); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+// intercepta os downloads .csv do painel e entrega .xlsx no lugar
+(function(){
+  const cob=URL.createObjectURL.bind(URL), clk=HTMLAnchorElement.prototype.click, bl=new Map();
+  _XL._cob=cob; _XL._clk=clk;
+  URL.createObjectURL=function(o){ const u=cob(o); try{ if(o&&o.type&&o.type.indexOf('text/csv')===0) bl.set(u,o); }catch(e){} return u; };
+  HTMLAnchorElement.prototype.click=function(){
+    const nm=this.download||'', b=bl.get(this.href);
+    if(b&&/\.csv$/i.test(nm)){ bl.delete(this.href);
+      b.text().then(t=>xlsxDeCsv(t,nm.replace(/\.csv$/i,''))).catch(e=>{ console.warn('[xlsx]',e); const a=document.createElement('a'); a.href=cob(b); a.download=nm; clk.call(a); });
+      return; }
+    return clk.call(this); };
+})();
+
 // Carrega SheetJS sob demanda
 async function loadXLSX(){
   if(window.XLSX) return;
@@ -2928,7 +3018,7 @@ function buildFilters(){
  $('#e-fb').innerHTML=`<label class="fl grow">Buscar<input id="q" data-ac="tb-q" type="search" placeholder="${t.ph}" value="${esc(s.q)}"></label>`+
   t.f.map(([k,l,ty])=>{const v=[...new Set(t.rows.map(r=>String(r[k])))].sort(ty=='n'?(a,b)=>a-b:ty=='o'?(a,b)=>FX.indexOf(a)-FX.indexOf(b):(a,b)=>a.localeCompare(b,'pt-BR'));
    return`<label class="fl">${l}<select class="fsel" data-k="${k}"><option value="">Todos</option>${v.map(x=>`<option${s.sel[k]===x||_msOn(s.sel[k],x)?' selected':''}>${esc(x)}</option>`).join('')}</select></label>`}).join('')+
-  '<div class="fa"><button id="clr" class="bt" type="button">Limpar filtros</button><button id="exp" class="bt" type="button">Exportar CSV</button></div>';
+  '<div class="fa"><button id="clr" class="bt" type="button">Limpar filtros</button><button id="exp" class="bt" type="button">Exportar Excel</button></div>';
 }
 function syncFilters(){const s=S[cur];$('#q').value=s.q;document.querySelectorAll('.fsel').forEach(e=>e.value=s.sel[e.dataset.k]||'')}
 function render(){
@@ -3166,7 +3256,7 @@ async function painelPedDiv(){
   `<div class="kp" style="margin-bottom:.6rem">${kpiHtml([['Pedidos',N(A.length),lj],['Transportadora “Não separar”',N(nNS),PC(nNS,A.length)+' dos pedidos'],['Cliente “Divergência de estoque”',N(nDE),PC(nDE,A.length)+' dos pedidos'],['Peças',N(pcs),'soma dos itens dos pedidos'],['Valor',BRL(val),'total dos itens']])}</div>`+
   (A.length?`<div class="tw" style="max-height:440px;overflow:auto"><table class="ped-tb"><thead><tr>${th('Pedido')}${th('Filial')}${th('Emissão')}${th('Cliente')}${th('Vendedor')}${th('Transportadora')}${th('Motivo')}${th('Situação')}${th('Itens',1)}${th('Peças',1)}${th('Valor',1)}</tr></thead><tbody>`+
    A.map(r=>`<tr class="ped-row" data-pid="${esc(r.id)}" data-pl="${esc(r.loja)}" style="cursor:pointer"><td><b>${esc(r.id)}</b></td><td>${esc(r.loja)}</td><td>${dt(r.dia)}</td><td>${esc(r.cli||'—')}</td><td>${esc(r.vend||'—')}</td><td>${esc(r.tp||'—')}</td><td>${bdg(r)}</td><td>${esc(r.sit||'—')}</td><td style="text-align:right">${r._n==null?'—':N(r._n)}</td><td style="text-align:right">${r._q==null?'—':N(r._q)}</td><td style="text-align:right">${r._v==null?'—':BRL(r._v)}</td></tr>`).join('')+
-   `</tbody></table></div><div style="margin-top:.5rem"><button class="bt" type="button" id="dv-ped-csv" style="font-size:.75rem;padding:.2rem .6rem">Exportar CSV</button></div>`
+   `</tbody></table></div><div style="margin-top:.5rem"><button class="bt" type="button" id="dv-ped-csv" style="font-size:.75rem;padding:.2rem .6rem">Exportar Excel</button></div>`
    :'<p style="color:var(--mu)">Nenhum pedido encontrado para o filtro de filial escolhido.</p>')+`</article>`;
  DVH.A=A0; dvHistDesenha();
  const b=document.getElementById('dv-ped-csv'); if(b) b.onclick=()=>{ const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
@@ -3223,7 +3313,7 @@ function bootNeg(){
  const dt=t=>t?new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}).replace(',',''):'—';
  const A=D.neg||[];
  const passN=(r,ex)=>(ex==='cu'||!NF.cu||(NF.cu==='Sem custo')===!(r.cu>0))&&(ex==='wm'||!NF.wm||(NF.wm==='WMS com saldo'?r.wq>0:NF.wm==='WMS zerado'?(r.wq!=null&&r.wq<=0):r.wq==null))&&(ex==='pa'||!NF.pa||(NF.pa==='Com pedido aguardando')===!!(r.pa&&r.pa.length))&&(ex==='ac'||!NF.ac||(NF.ac==='Com ação')===!!r.ac)&&(ex==='cp'||!NF.cp||(NF.cp==='Sem compra'?r.cp.st==='Sem compra':NF.cp==='Com compra'?r.cp.st!=='Sem compra':NF.cp==='Compra não cobre'?r.cp.st==='Não cobre':r.cp.venc>0));
- const R=A.filter(r=>passN(r));
+ const R=A.filter(r=>passN(r)); window._negR=R;
  const op=(v,l,s)=>`<option value="${esc(v)}"${s===v||_msOn(s,v)?' selected':''}>${esc(l)}</option>`;
  const nNF=Object.values(NF).filter(Boolean).length;
  $('#e-fb').hidden=false;
@@ -3264,7 +3354,7 @@ function bootNeg(){
   `<article class="pn"><h3>Peças negativas por marca — Top 10</h3>${barras(grp('m').slice(0,10),'var(--bad)')}</article>`+
   `<article class="pn"><h3>Peças negativas por filial</h3>${barras(grp('lj'),'var(--y)')}</article>`+
   painelPedParados(pedParados)+
-  `<article class="pn w2"><h3>📋 Itens com saldo negativo <small style="font-weight:400;color:var(--mu)">— ${N(R.length)} item(ns)${R.length>500?' · mostrando os 500 mais negativos':''} · com pedido aguardando primeiro, depois sem compra, depois do mais negativo</small> <button class="bt" type="button" id="neg-csv" style="font-size:.72rem;padding:.15rem .55rem;margin-left:.5rem">Exportar plano de compras (CSV)</button></h3><div class="tw" style="max-height:560px;overflow:auto"><table class="ped-tb"><thead><tr>${cols.map(c=>`<th${c[1]?' style="text-align:center"':''}>${c[0]}</th>`).join('')}</tr></thead><tbody>${rowsH||`<tr><td colspan="${cols.length}" style="color:var(--mu)">Nenhum item para os filtros escolhidos.</td></tr>`}</tbody></table></div></article>`;
+  `<article class="pn w2"><h3>📋 Itens com saldo negativo <small style="font-weight:400;color:var(--mu)">— ${N(R.length)} item(ns)${R.length>500?' · mostrando os 500 mais negativos':''} · com pedido aguardando primeiro, depois sem compra, depois do mais negativo</small> <button class="bt" type="button" id="neg-csv" style="font-size:.72rem;padding:.15rem .55rem;margin-left:.5rem">Exportar plano de compras (Excel)</button></h3><div class="tw" style="max-height:560px;overflow:auto"><table class="ped-tb"><thead><tr>${cols.map(c=>`<th${c[1]?' style="text-align:center"':''}>${c[0]}</th>`).join('')}</tr></thead><tbody>${rowsH||`<tr><td colspan="${cols.length}" style="color:var(--mu)">Nenhum item para os filtros escolhidos.</td></tr>`}</tbody></table></div></article>`;
 }
 document.addEventListener('change',e=>{const el=e.target.closest('.negsel');if(el){NF[el.dataset.k]=el.value;renderGeral()}});
 document.addEventListener('click',e=>{if(e.target.closest('#neg-clr')){NF.cu=NF.wm=NF.pa=NF.ac=NF.cp='';renderGeral()}});
@@ -3345,7 +3435,7 @@ function bootEnd(){
   const rowsH=L.map(({a,r})=>{ const e=a?a.e:r.l, o=[...(locsDe.get(r.lj+'|'+r.c)||[])].filter(x=>x!==e), g=temGiro?giroDe(r):[0,0,''];
    const ou=(danfesDe.get(r.lj+'|'+r.c)||[]).filter(x=>x.r!==r.r).sort((x,y)=>(y.s||0)-(x.s||0));
    return `<tr>${td(esc(r.lj))}${td(e?endLink(e):'<span style="color:var(--bad)">sem locação</span>')}${td('<b>'+esc(r.c)+'</b>')}${td(esc(r.r||''))}${td(endDanfeHtml(r))}${td(esc(r.d))}${td(esc(r.m))}${td('<b>'+N0(r.s)+'</b>',1,r.s||0)}${td(wmsCel(r.lj,r.r,r.s),1,r.wq??-1)}${td(BRL(r.cu||0),1,r.cu||0)}${td(BRL((r.cu||0)*(r.s||0)),1,(r.cu||0)*(r.s||0))}${td(temGiro?'<b>'+N(g[0])+'</b>':'…',1,temGiro?g[0]:'')}${td(temGiro?N0(g[1]):'…',1,temGiro?g[1]:'')}${td(ult(r),1,temGiro?(g[2]||''):'')}${td(o.length?o.map(endLink).join(', '):'—')}${td(ou.length?ou.map(x=>`<div style="white-space:nowrap">${esc(x.r||'')} · ${x.l?endLink(x.l):'<span style="color:var(--bad)">sem locação</span>'} · ${esc(x.m||'')} · <b>${N0(x.s)}</b> un.</div>`).join(''):'—')}</tr>`; });
-  return `<article class="pn w2"><h3>📍 ${tit} <small style="font-weight:400;color:var(--mu)">— ${sub}</small> <button type="button" class="bt" id="end-csv" style="float:right;font-size:.75rem;padding:.2rem .6rem">Exportar CSV</button></h3>`+(temGiro?tab(cab,rowsH,300):carregando)+`</article>`; }
+  return `<article class="pn w2"><h3>📍 ${tit} <small style="font-weight:400;color:var(--mu)">— ${sub}</small> <button type="button" class="bt" id="end-csv" style="float:right;font-size:.75rem;padding:.2rem .6rem">Exportar Excel</button></h3>`+(temGiro?tab(cab,rowsH,300):carregando)+`</article>`; }
  // ── gráficos ──
  const porFx=END_FX.map(f=>{const es=ends.filter(a=>passE(a,'fx')&&a.fx===f[0]);return{k:f[0],l:f[1],v:es.length,it:es.reduce((s,a)=>s+a.its.length,0)}});
  const ruaM=new Map();ends.filter(a=>passE(a,'rua')).forEach(a=>{if(!ruaM.has(a.rua))ruaM.set(a.rua,{k:a.rua,v:0,e:0,p:0});const o=ruaM.get(a.rua);o.v+=a.its.length;o.e++;o.p+=a.pcs});
@@ -3393,7 +3483,7 @@ function bootEnd(){
        th('Cód. Danfe')+th('Marca')+th('Endereço')+th('Saldo ERP',1)+th('Saldo WMS',1)+th('% do produto',1)+th('Custo un.',1)+th('Valor',1)+th('Sugestão')+
        `</tr></thead><tbody>${linhas.join('')}</tbody></table></div>`+(G.length>200?`<p style="font-size:.74rem;color:var(--mu)">Mostrando 200 de ${N(G.length)} produtos — use os filtros ou o CSV para ver todos.</p>`:'')+
        `<p style="font-size:.74rem;color:var(--mu);margin:.4rem 0 0">Cada linha é uma posição (Cód. Danfe) do produto; os dados do produto (à esquerda) valem para o grupo. <b>Principal</b> = endereço com o maior saldo do produto; a sugestão é juntar as outras posições nele. Ordenado pelos produtos com mais endereços.</p>`; })()+
-   `<button type="button" class="bt" id="esp-csv" style="margin-top:.4rem;font-size:.75rem;padding:.2rem .6rem">Exportar CSV (uma linha por Cód. Danfe)</button></article>`+
+   `<button type="button" class="bt" id="esp-csv" style="margin-top:.4rem;font-size:.75rem;padding:.2rem .6rem">Exportar Excel (uma linha por Cód. Danfe)</button></article>`+
   `<article class="pn w2"><h3>🚫 Itens com saldo e sem endereço <small style="font-weight:400;color:var(--mu)">— ${temGiro?'ordenados pelos que mais vendem':'por saldo'}: priorize endereçar estes</small></h3>`+
    tab([['Filial'],['Cód. produto'],['Descrição'],['Marca'],['Saldo ERP',1],['Saldo WMS',1],['Vendas no ano',1],['Última venda',1]],semEndV.map(r=>`<tr>${td(esc(r.lj))}${td(esc(r.c))}${td(esc(r.d))}${td(esc(r.m))}${td(N0(r.s),1,r.s||0)}${td(wmsCel(r.lj,r.r,r.s),1,r.wq??-1)}${td(gT(r),1,temGiro?giroDe(r)[0]:'')}${td(ult(r),1)}</tr>`),200)+`</article>`+
   (mostraItens?'':unifHtml())+
@@ -3528,14 +3618,14 @@ function bootWmsE(){
   `<article class="pn"><h3>🛣️ Posições por rua</h3>${barras(porRua,'rua',WF.rua,'var(--ok)',x=>`${N(x.v)} pos. · ${N0(x.q)} pç`)}</article>`+
   `<article class="pn"><h3>🪜 Posições por nível</h3>${barras(porNiv,'ni',WF.ni,'#b48cf2',x=>`${N(x.v)} pos. · ${N0(x.q)} pç`)}</article>`+
   `<article class="pn" style="grid-column:span 2"><h3>🏷️ Top 20 posições com mais produtos</h3>${barras(topPos,'pos',WF.pos,'var(--bad)',x=>`${N(x.v)} produtos · ${N0(x.q)} pç`)}</article>`+
-  `<article class="pn w2"><h3>⚖️ Diferenças de saldo WMS × ERP <small style="font-weight:400;color:var(--mu)">— maior diferença primeiro</small> <button type="button" class="bt" id="wms-csv-div" style="float:right;font-size:.75rem;padding:.2rem .6rem">Exportar CSV</button></h3>`+
+  `<article class="pn w2"><h3>⚖️ Diferenças de saldo WMS × ERP <small style="font-weight:400;color:var(--mu)">— maior diferença primeiro</small> <button type="button" class="bt" id="wms-csv-div" style="float:right;font-size:.75rem;padding:.2rem .6rem">Exportar Excel</button></h3>`+
    tab([['Filial'],['Cód. produto'],['Cód. Danfe'],['Descrição'],['Marca'],['Qtde WMS',1],['Saldo ERP',1],['Diferença',1],['Posições WMS'],['Locação ERP'],['Situação']],
     divs.map(p=>`<tr>${td(esc(p.lj))}${td(esc(p.cp||'—'))}${td(esc(p.c))}${td(esc(p.d))}${td(esc(p.m))}${td('<b>'+N0(p.q)+'</b>',1,p.q)}${td(N0(p.erp),1,p.erp)}${td(dif(p.dif),1,p.dif)}${td([...p.pos].map(posLink).join(', '))}${td(esc(p.locErp||'—'))}${td(stBd(p.st))}</tr>`),300)+`</article>`+
   `<article class="pn w2"><h3>🔀 Produtos em mais de uma posição</h3>`+
    tab([['Filial'],['Cód. produto'],['Cód. Danfe'],['Descrição'],['Marca'],['Nº de posições',1],['Qtde WMS',1],['Posições']],espR.map(p=>`<tr>${td(esc(p.lj))}${td(esc(p.cp||'—'))}${td(esc(p.c))}${td(esc(p.d))}${td(esc(p.m))}${td('<b>'+p.pos.size+'</b>',1,p.pos.size)}${td(N0(p.q),1,p.q)}${td([...p.pos].map(posLink).join(', '))}</tr>`),200)+`</article>`+
   `<article class="pn w2"><h3>🚫 Com saldo no ERP e sem posição no WMS <small style="font-weight:400;color:var(--mu)">— ${N(soErp.length)} produto(s)</small></h3>`+
    tab([['Filial'],['Cód. produto'],['Cód. Danfe'],['Descrição'],['Marca'],['Saldo ERP',1],['Locação ERP']],soErp.sort((a,b)=>b.erp-a.erp).map(p=>`<tr>${td(esc(p.lj))}${td(esc(p.cp||'—'))}${td(esc(p.c))}${td(esc(p.d))}${td(esc(p.m))}${td(N0(p.erp),1,p.erp)}${td(esc(p.locErp||'—'))}</tr>`),200)+`</article>`+
-  `<article class="pn w2"><h3>📋 Estoque WMS completo <small style="font-weight:400;color:var(--mu)">— ${N(WF_.length)} linhas · importado em ${ult?new Date(ult).toLocaleString('pt-BR'):'—'}</small> <button type="button" class="bt" id="wms-csv" style="float:right;font-size:.75rem;padding:.2rem .6rem">Exportar CSV</button></h3>`+
+  `<article class="pn w2"><h3>📋 Estoque WMS completo <small style="font-weight:400;color:var(--mu)">— ${N(WF_.length)} linhas · importado em ${ult?new Date(ult).toLocaleString('pt-BR'):'—'}</small> <button type="button" class="bt" id="wms-csv" style="float:right;font-size:.75rem;padding:.2rem .6rem">Exportar Excel</button></h3>`+
    tab([['Posição'],['Filial'],['Rua'],['Prédio'],['Nível'],['Apto'],['Cód. produto'],['Cód. Danfe'],['Cód. WMS'],['Descrição'],['Marca'],['Qtde',1],['Valor',1],['WMS × ERP']],
     WF_.slice().sort((a,b)=>String(a.e).localeCompare(String(b.e),'pt-BR',{numeric:true})).map(r=>`<tr>${td(posLink(r.e))}${td(esc(r.lj))}${td(esc(r.ru))}${td(esc(r.pr))}${td(esc(r.ni))}${td(esc(r.ap||'—'))}${td(esc(r.cp||'—'))}${td(esc(r.c))}${td(esc(r.cw))}${td(esc(r.d))}${td(esc(r.m))}${td('<b>'+N0(r.q)+'</b>',1,r.q)}${td(BRL(r.q*(r.cu||0)),1,r.q*(r.cu||0))}${td(stBd(stOf.get(r.lj+'|'+r.c)||'—'))}</tr>`),500)+`</article>`;
  const csv=(nome,cab,lin)=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+[cab.map(q).join(';'),...lin.map(l=>l.map(q).join(';'))].join('\n')],{type:'text/csv;charset=utf-8'}));a.download=nome;a.click();URL.revokeObjectURL(a.href)};
@@ -3721,7 +3811,7 @@ function iplCalc(){
    <div class="ipl-cmp">${card('👥 Com as pessoas necessárias',nec,sN,exN)}${card('👤 Com as pessoas atuais',atu,sA,exA)}</div></article>`+
   (lista.length?`<article class="pn w2"><h3>📈 Curva de avanço da contagem <small style="font-weight:400;color:var(--mu)">— % concluído por dia útil</small></h3><div style="font-size:.78rem;color:var(--mu);margin-bottom:.3rem">${leg}</div>${iplChart(dd,lista)}</article>`:'')+
   `<article class="pn w2"><h3>🛣️ Carga por rua <small style="font-weight:400;color:var(--mu)">— horas-pessoa de contagem · número abaixo = endereços</small></h3>${iplBarRuas(dd)}</article>`+
-  (scSel?`<article class="pn w2"><h3>📅 Cronograma ${toggle} <button class="bt" type="button" id="ipl-csv" style="font-size:.72rem;padding:.15rem .55rem;margin-left:.5rem">Exportar CSV</button></h3>
+  (scSel?`<article class="pn w2"><h3>📅 Cronograma ${toggle} <button class="bt" type="button" id="ipl-csv" style="font-size:.72rem;padding:.15rem .55rem;margin-left:.5rem">Exportar Excel</button></h3>
    <div class="tw"><table class="ped-tb ipl-tb"><thead><tr><th>Fase</th><th>Período</th><th>O que fazer</th></tr></thead><tbody>${f1}</tbody></table></div>
    <div class="tw" style="max-height:420px;overflow:auto;margin-top:.7rem"><table class="ped-tb"><thead><tr><th>Dia</th><th>Data</th><th>Frente de contagem (ruas)</th><th style="text-align:right">Endereços</th><th style="text-align:right">Peças</th><th style="text-align:right">Horas-pessoa</th><th style="text-align:right">Acumulado</th></tr></thead><tbody>${linhas}</tbody></table></div>
    <p class="mu2" style="font-size:.74rem;margin:.5rem 0 0">Sequência física por rua → prédio → nível → apto. Feriados e dias sem contagem entram em “Premissas”. A ordem dentro de cada rua pode ser ajustada pela operação sem mudar o prazo.</p></article>`:'')+
@@ -3923,7 +4013,7 @@ function bootPosW(){
  }
  const nPg=Math.max(1,Math.ceil(linhas.length/PG)); if(PWF.pg>=nPg) PWF.pg=nPg-1;
  const pager=nPg>1?`<span style="display:inline-flex;gap:.3rem;align-items:center;font-size:.78rem"><button type="button" class="bt" data-pwpg="${PWF.pg-1}" ${PWF.pg<=0?'disabled':''}>◀</button>página ${PWF.pg+1} de ${nPg}<button type="button" class="bt" data-pwpg="${PWF.pg+1}" ${PWF.pg>=nPg-1?'disabled':''}>▶</button></span>`:'';
- const visTab=`<article class="pn w2"><div style="display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin-bottom:.5rem">${VIS.map(([k,l])=>`<button type="button" class="bt${PWF.vis===k?' on':''}" data-pwvis="${k}">${l}</button>`).join('')}<span style="flex:1"></span>${pager}<button type="button" class="bt" id="pw-csv" style="font-size:.75rem;padding:.2rem .6rem">Exportar CSV</button></div>`+
+ const visTab=`<article class="pn w2"><div style="display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin-bottom:.5rem">${VIS.map(([k,l])=>`<button type="button" class="bt${PWF.vis===k?' on':''}" data-pwvis="${k}">${l}</button>`).join('')}<span style="flex:1"></span>${pager}<button type="button" class="bt" id="pw-csv" style="font-size:.75rem;padding:.2rem .6rem">Exportar Excel</button></div>`+
    `<div style="font-size:.76rem;color:var(--mu);margin-bottom:.3rem">${titulo}${ult?` · importado em ${new Date(ult).toLocaleString('pt-BR')}`:''}</div>`+
    `<div class="tw" style="max-height:620px;overflow:auto"><table class="ped-tb"><thead><tr>${cab.map(c=>`<th style="position:sticky;top:0;z-index:1;background:var(--s1,#151515);white-space:nowrap">${c}</th>`).join('')}</tr></thead><tbody>${linhas.slice(PWF.pg*PG,(PWF.pg+1)*PG).join('')||`<tr><td colspan="${cab.length}" style="color:var(--mu)">Nada encontrado com esses filtros.</td></tr>`}</tbody></table></div></article>`;
  ch.innerHTML=painel+
@@ -4381,7 +4471,7 @@ function _pftRender(id){
   const head=PFT_COLS.map(c=>`<th data-pft="${id}" data-pfts="${c[0]}" style="cursor:pointer;white-space:nowrap${c[2]==='m'?';text-align:right':''}">${c[1]}${st.sort===c[0]?(st.dir>0?' ▲':' ▼'):''}</th>`).join('');
   const body=X.slice(from,from+st.size).map(r=>`<tr data-pid="${e(r.id)}" data-pl="${e(r.loja)}" class="ped-row" title="Clique para ver os itens e as etapas do pedido">${PFT_COLS.map(c=>cell(r,c)).join('')}</tr>`).join('');
   st.X=X;
-  st.el.innerHTML=`<div style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin:.2rem 0 .5rem"><h3 style="margin:0;font-size:1rem">${st.titulo}</h3><span style="color:var(--mu);font-size:.8rem">${X.length.toLocaleString('pt-BR')} pedidos · clique no título da coluna para ordenar · role para o lado para ver tudo</span><span style="flex:1"></span>${window._diaNavHtml?window._diaNavHtml():''}<button type="button" class="bt" data-pftcsv="${id}" style="font-size:.78rem;padding:.25rem .7rem">Exportar CSV</button></div>`+
+  st.el.innerHTML=`<div style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin:.2rem 0 .5rem"><h3 style="margin:0;font-size:1rem">${st.titulo}</h3><span style="color:var(--mu);font-size:.8rem">${X.length.toLocaleString('pt-BR')} pedidos · clique no título da coluna para ordenar · role para o lado para ver tudo</span><span style="flex:1"></span>${window._diaNavHtml?window._diaNavHtml():''}<button type="button" class="bt" data-pftcsv="${id}" style="font-size:.78rem;padding:.25rem .7rem">Exportar Excel</button></div>`+
     `<div class="tw pft-tw"><table class="pft"><thead><tr>${head}</tr></thead><tbody>${body||`<tr><td colspan="${PFT_COLS.length}" style="text-align:center;color:var(--mu);padding:1.5rem">Nenhum pedido com esses filtros</td></tr>`}</tbody></table></div>`+
     `<div class="pg"><span>${X.length?`${(from+1).toLocaleString('pt-BR')}–${Math.min(from+st.size,X.length).toLocaleString('pt-BR')} de ${X.length.toLocaleString('pt-BR')} pedidos`:'0 pedidos'}</span><div><button class="bt" data-pft="${id}" data-pftpg="-1" ${st.page<1?'disabled':''}>Anterior</button><button class="bt" data-pft="${id}" data-pftpg="1" ${st.page>=pages-1?'disabled':''}>Próxima</button></div></div>`;
 }
@@ -4912,7 +5002,7 @@ function painelPedParados(P){
   return cab+`<div class="tw" style="max-height:420px;overflow:auto"><table class="ped-tb"><thead><tr><th>Pedido</th><th>Filial</th><th>Cliente</th><th>Situação</th><th>Emissão</th><th style="text-align:center">Dias parado</th><th>Itens em falta · situação da compra</th><th>Liberação prevista</th></tr></thead><tbody>${rows}</tbody></table></div><p style="font-size:.72rem;color:var(--mu);margin:.4rem 0 0">${_nf(P.length)} pedido(s) parado(s)${P.length>300?' · mostrando os 300 mais críticos':''} · ordem: sem compra → compra não cobre → mais dias parado. Considera as compras como em aberto até a data de entrega; data vencida = cobrar o fornecedor.</p></article>`;
 }
 document.addEventListener('click',e=>{ if(!e.target.closest('#neg-csv')) return;
-  const R=D.neg||[]; const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const R=window._negR||[]; const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   const lin=R.map(r=>[r.lj,r.r,r.c,r.d,r.m,r.s,Math.abs(r.s),(r.pa||[]).map(p=>'#'+p.pedido_id).join(' '),r.cp.q,r.cp.L.map(x=>'#'+x.pedido+' '+(x.fornecedor||'')+' '+x.qtde+'pç '+_dm2(x.dt_entrega)).join(' | '),r.cp.st,r.cp.falta,r.cp.cobreEm?_dm2(r.cp.cobreEm):''].map(q).join(';'));
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\ufeff'+[['Filial','Cód. Danfe','Cód. produto','Descrição','Marca','Saldo ERP','Falta','Pedidos aguardando','Compra (pç)','Pedidos de compra','Situação da compra','Falta comprar','Cobre em'].map(q).join(';'),...lin].join('\n')],{type:'text/csv;charset=utf-8'})); a.download='plano-de-compras-estoque-negativo.csv'; a.click(); URL.revokeObjectURL(a.href); });
 // célula "Pedido aguardando": nº do pedido, situação, cliente e data (pedido não expedido com saldo negativo no item)
@@ -5240,7 +5330,7 @@ function buildSidebarFilters(){
     `<label class="fl">Tipo de entrega<select id="ftp2"><option value="">Todos</option>${['RETIRA','BALCÃO','ENTREGA','TRANSPORTADORA','NÃO SEPARAR'].map(v=>`<option${F.tp2===v||_msOn(F.tp2,v)?' selected':''}>${esc(v)}</option>`).join('')}</select></label>`+
     `<label class="fl">Situação<select id="fsit"><option value="">Todas</option>${uniq('sit').map(v=>`<option${F.sit===v||_msOn(F.sit,v)?' selected':''}>${esc(v)}</option>`).join('')}</select></label>`+
     `<label class="fl">Urgente<select id="furg"><option value="">Todos</option><option value="S"${F.urg==='S'?' selected':''}>Só urgentes</option></select></label>`+
-    `<div class="fa"><button id="clr" class="bt" type="button">Limpar${nf?' ('+nf+')':''}</button><button id="exp" class="bt">CSV</button></div>`;
+    `<div class="fa"><button id="clr" class="bt" type="button">Limpar${nf?' ('+nf+')':''}</button><button id="exp" class="bt">Excel</button></div>`;
   // Botão mês fechado na sidebar
   $('#sb-fechado')?.addEventListener('click',()=>{
     if(mesFechadoSB){
@@ -5373,7 +5463,7 @@ function renderItemPanel(rs){
       rank(seps,'🔧 Quem separou','conf')+rank(vends,'👤 Quem vendeu','vend')+rank(clis,'🏢 Clientes que compraram',null)+
     `</div>`+
     `<h4 style="margin:.4rem 0 .35rem;font-size:.85rem">📦 Estoque atual (${F.loja?'ESTOQUE'+esc(F.loja):'ESTOQUELT/LL'})</h4>${estHtml}`+
-    `<div style="display:flex;justify-content:space-between;align-items:center;margin:.7rem 0 .35rem"><h4 style="margin:0;font-size:.85rem">🧾 Pedidos em que o item saiu</h4><button type="button" class="bt" id="tm-item-csv">Exportar CSV</button></div>${tb}`;
+    `<div style="display:flex;justify-content:space-between;align-items:center;margin:.7rem 0 .35rem"><h4 style="margin:0;font-size:.85rem">🧾 Pedidos em que o item saiu</h4><button type="button" class="bt" id="tm-item-csv">Exportar Excel</button></div>${tb}`;
   const csvBtn=document.getElementById('tm-item-csv');
   if(csvBtn) csvBtn.onclick=()=>{
     const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
@@ -6368,7 +6458,7 @@ function buildFilters_unused(){
     `<label class="fl">Tipo<select id="ftp2"><option value="">Todos</option>${['RETIRA','BALCÃO','ENTREGA','TRANSPORTADORA','NÃO SEPARAR'].map(v=>`<option${F.tp2===v||_msOn(F.tp2,v)?' selected':''}>${esc(v)}</option>`).join('')}</select></label>`+
     `<label class="fl">Situação<select id="fsit"><option value="">Todas</option>${uniq('sit').map(v=>`<option${F.sit===v||_msOn(F.sit,v)?' selected':''}>${esc(v)}</option>`).join('')}</select></label>`+
     `<label class="fl">Urgente<select id="furg"><option value="">Todos</option><option value="S"${F.urg==='S'?' selected':''}>Só urgentes</option></select></label>`+
-    `<div class="fa"><button id="clr" class="bt" type="button">Limpar${nF()?` (${nF()})`:''}</button><button id="exp" class="bt">Exportar CSV</button></div>`;
+    `<div class="fa"><button id="clr" class="bt" type="button">Limpar${nF()?` (${nF()})`:''}</button><button id="exp" class="bt">Exportar Excel</button></div>`;
 }
 
 function render(){
@@ -6611,7 +6701,7 @@ function esDesenhaDados(){
   const filtroH=esFiltroHtml();
   if(ES.vista==='lista'){
     const lin=R.slice(0,1000);
-    box.innerHTML=filtroH+`<article class="pn w2"><h3>📋 Registros de erros de separação <small style="font-weight:400;color:var(--mu)">— ${_en(R.length)} registro(s)${R.length>1000?' · mostrando os 1.000 mais recentes (exporte o CSV para ver todos)':''}</small> <button class="bt" type="button" id="es-csv" style="font-size:.72rem;padding:.15rem .55rem;margin-left:.5rem">Exportar CSV</button></h3>`+
+    box.innerHTML=filtroH+`<article class="pn w2"><h3>📋 Registros de erros de separação <small style="font-weight:400;color:var(--mu)">— ${_en(R.length)} registro(s)${R.length>1000?' · mostrando os 1.000 mais recentes (exporte o CSV para ver todos)':''}</small> <button class="bt" type="button" id="es-csv" style="font-size:.72rem;padding:.15rem .55rem;margin-left:.5rem">Exportar Excel</button></h3>`+
      (lin.length?`<div class="tw" style="max-height:620px;overflow:auto"><table class="ped-tb es-tbl"><thead><tr><th>Data do erro</th><th>Filial</th><th>Pedido</th><th>Emissão</th><th>Cliente</th><th>Vendedor</th><th>Marca</th><th>Cód. produto</th><th>Cód. LT</th><th>Cód. principal</th><th>Descrição</th><th>Locação</th><th style="text-align:right">Qtde do pedido</th><th style="text-align:right">Qtde enviada</th><th style="text-align:right">Diferença</th><th style="text-align:right">Valor unit.</th><th style="text-align:right">Valor do erro</th><th>Tipo</th><th>Separador</th><th>Conferente</th><th>Observação</th><th>Registrado por</th><th>Registrado em</th>${ES.admin?'<th></th>':''}</tr></thead><tbody>${lin.map(r=>`<tr><td>${_eDm(r.data_erro)}</td><td>${_eh(r.loja)}</td><td>#${_eh(r.pedido_id)}</td><td>${_eDm(r.dia_pedido)}</td><td title="${_eh(r.cliente)}">${_eh(String(r.cliente||'').slice(0,26))}</td><td>${_eh(r.vendedor||'—')}</td><td>${_eh(String(r.marca||'—'))}</td><td><b>${_eh(r.cod_produto)}</b></td><td>${_eh(r.cod_lt||'—')}</td><td>${_eh(r.cod_principal&&r.cod_principal!==r.cod_produto?r.cod_principal:'—')}</td><td title="${_eh(r.descricao)}">${_eh(String(r.descricao||'').slice(0,40))}</td><td>${_eh(r.locacao||'—')}</td><td style="text-align:right">${_en(r.qtde_pedido,2)}</td><td style="text-align:right">${r.qtde_enviada==null?'—':_en(r.qtde_enviada,2)}</td><td style="text-align:right">${esDifCel(r)}</td><td style="text-align:right">${r.valor_unit==null?'—':_eMoeda(r.valor_unit)}</td><td style="text-align:right">${r.valor_erro==null?'—':_eMoeda(r.valor_erro)}</td><td>${_eh(r.tipo_erro||'—')}</td><td>${_eh(r.separador)}</td><td>${_eh(r.conferente)}</td><td title="${_eh(r.observacao)}">${_eh(String(r.observacao||'').slice(0,30))}</td><td>${_eh(r.registrado_nome||r.registrado_por)}</td><td>${_eh(new Date(r.criado_em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(',',''))}</td>${ES.admin?`<td><button type="button" class="bt es-del" data-id="${r.id}" title="Excluir registro (administrador)" style="padding:.15rem .5rem">🗑</button></td>`:''}</tr>`).join('')}</tbody></table></div>`:'<p style="color:var(--mu)">Nenhum registro para os filtros escolhidos.</p>')+`</article>`;
     return;
   }
