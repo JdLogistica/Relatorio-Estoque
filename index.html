@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261130-1627">
+<meta name="version" content="20261201-0817">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -213,6 +213,7 @@ table.hd-tb{border-collapse:separate;border-spacing:2px;font-size:.78rem;width:1
 body.fhide #pv-fb,body.fhide #tm-fb,body.fhide #e-gf,body.fhide #e-fb,body.fhide #hbtn{display:none!important}
 table.pft{width:max-content;min-width:100%;border-collapse:collapse;font-size:.8rem}table.pft th{position:sticky;top:0;background:var(--s2);z-index:1;padding:.45rem .55rem;text-align:left;font-size:.74rem;color:var(--mu);border-bottom:1px solid var(--ln)}table.pft td{padding:.38rem .55rem;border-bottom:1px solid color-mix(in srgb,var(--ln) 60%,transparent)}.pft-tw{max-height:620px;overflow:auto}#pv-fb:empty{display:none}
 tr.ped-row{cursor:pointer}tr.ped-row:hover td{background:color-mix(in srgb,var(--y) 12%,transparent)}
+.usr-f{display:flex;flex-wrap:wrap;gap:.6rem;align-items:flex-end;margin-bottom:.8rem}.usr-f label{display:flex;flex-direction:column;gap:.2rem;font-size:.72rem;color:var(--mu);font-weight:600}.usr-f label.usr-ck{flex-direction:row;align-items:center;gap:.35rem;font-size:.85rem;color:var(--tx);padding-bottom:.5rem}.usr-f input:not([type=checkbox]),.usr-f select,#usr-ov td input:not([type=checkbox]),#usr-ov td select{background:var(--s2,#1c1c1c);color:var(--tx);border:1px solid var(--ln);border-radius:6px;padding:.4rem .55rem;font:inherit;font-size:.85rem}#usr-ov td.c,#usr-ov th.c{text-align:center}
 .ped-ov{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:2rem 1rem;overflow-y:auto}
 .ped-ov[hidden]{display:none}
 .ped-box{background:var(--bg,#111);color:var(--tx);border:1px solid var(--ln);border-top:4px solid var(--y);border-radius:var(--r,10px);width:min(1500px,100%);padding:1.1rem 1.25rem;box-shadow:0 20px 60px rgba(0,0,0,.5)}
@@ -621,30 +622,37 @@ table th.r button,table th[style*="text-align:right"] button{justify-content:cen
     <h2 style="margin:0 0 .2rem;font-size:1.4rem;font-style:italic;font-weight:800">Bem-vindo!</h2>
     <p style="margin:0;color:var(--mu);font-size:.9rem">Selecione um painel para acessar</p>
   </div>
+  <p id="home-semacesso" class="nt" hidden style="margin:1rem 0">Seu usuário ainda não tem dashboards liberados. Peça a um administrador para definir a sua função.</p>
   <div class="home-grid">
-    <button class="home-card" onclick="openSection('g')">
+    <button class="home-card" data-tela="g" onclick="openSection('g')">
       <span class="ic">📊</span>
       <h2>Visão gerencial</h2>
       <p>Principais indicadores de pedidos, tempos, estoque e WMS em cards, com filtros</p>
       <span class="tag">PEDIDOS + ESTOQUE + WMS</span>
     </button>
-    <button class="home-card" onclick="openSection('e')">
+    <button class="home-card" data-tela="e" onclick="openSection('e')">
       <span class="ic">📦</span>
       <h2>Estoque</h2>
       <p>Inventário, divergências, itens sem preço, análise por marca, rua e seção</p>
       <span class="tag">RELATÓRIO_ERICA.xlsx</span>
     </button>
-    <button class="home-card" onclick="openSection('p')">
+    <button class="home-card" data-tela="p" onclick="openSection('p')">
       <span class="ic">📋</span>
       <h2>Pedidos</h2>
       <p>Histórico de pedidos LT &amp; LL, vendedores, clientes, transportadoras e Pareto</p>
       <span class="tag">PEDDOSLT + PEDIDOSLL</span>
     </button>
-    <button class="home-card" onclick="irAba('p','cal')">
+    <button class="home-card" data-tela="cal" onclick="irAba('p','cal')">
       <span class="ic">📅</span>
       <h2>Calendário de férias</h2>
       <p>Férias, folgas e ausências da equipe, por funcionário e por ano</p>
       <span class="tag">EQUIPE · FÉRIAS E FOLGAS</span>
+    </button>
+    <button class="home-card" id="card-usuarios" onclick="abrirUsuarios()" hidden>
+      <span class="ic">👥</span>
+      <h2>Usuários e funções</h2>
+      <p>Cadastre usuários e escolha quais dashboards cada função enxerga</p>
+      <span class="tag">ADMINISTRAÇÃO</span>
     </button>
   </div>
   <!-- ═══ Bloco de importação de planilhas ═══ -->
@@ -1019,11 +1027,120 @@ async function carregarErica(){
   return _ERICA_DATA;
 }
 
+// ══ Acesso por função + administração de usuários ═══════════════════════════════════════
+// Cada usuário tem uma função (usuarios_auth.funcao) e cada função libera dashboards (funcoes_acesso.telas):
+// g = Visão gerencial · e = Estoque · p = Pedidos · cal = Calendário de férias. Administradores veem tudo.
+const _TELAS=[['g','📊 Visão gerencial'],['e','📦 Estoque'],['p','📋 Pedidos'],['cal','📅 Calendário']];
+window._ACC={ok:false,admin:false,funcao:'',nome:'',telas:new Set()};
+const temTela=t=>!_ACC.ok||_ACC.telas.has(t);
+const _secOk=s=>s==='p'?(temTela('p')||temTela('cal')):temTela(s);
+function _aviso(msg){ let d=document.getElementById('aviso-acc'); if(!d){ d=document.createElement('div'); d.id='aviso-acc'; d.setAttribute('role','status'); d.style.cssText='position:fixed;left:50%;bottom:1.5rem;transform:translateX(-50%);z-index:400;background:var(--s2,#222);color:var(--tx);border:1px solid var(--ln);border-left:4px solid var(--y);padding:.6rem 1rem;border-radius:8px;box-shadow:0 8px 30px rgba(0,0,0,.5);font-size:.88rem;max-width:90vw'; document.body.appendChild(d); }
+  d.textContent=msg; d.hidden=false; clearTimeout(d._t); d._t=setTimeout(()=>{d.hidden=true},4000); }
+async function carregarAcesso(){
+  try{
+    const {data:{session}}=await _sb.auth.getSession(); if(!session) return;
+    const {data:u,error}=await _sb.from('usuarios_auth').select('admin,funcao,nome').eq('email',session.user.email).maybeSingle(); if(error) throw error;
+    let telas=new Set();
+    if(u&&u.admin) _TELAS.forEach(t=>telas.add(t[0]));
+    else if(u&&u.funcao){ const {data:f,error:e2}=await _sb.from('funcoes_acesso').select('telas').eq('funcao',u.funcao).maybeSingle(); if(e2) throw e2; ((f&&f.telas)||[]).forEach(t=>telas.add(t)); }
+    window._ACC={ok:true,admin:!!(u&&u.admin),funcao:(u&&u.funcao)||'',nome:(u&&u.nome)||'',telas};
+  }catch(e){ console.warn('[acesso]',e); }
+}
+function aplicarAcesso(){
+  document.querySelectorAll('[data-tela]').forEach(b=>{ b.hidden=!temTela(b.dataset.tela); });
+  const cu=document.getElementById('card-usuarios'); if(cu) cu.hidden=!_ACC.admin;
+  const nenhum=_ACC.ok&&!_ACC.admin&&![...document.querySelectorAll('.home-grid [data-tela]')].some(b=>!b.hidden);
+  const m=document.getElementById('home-semacesso'); if(m) m.hidden=!nenhum;
+}
+window._tabPermP=k=>k==='cal'?temTela('cal'):temTela('p');
+
+// ── Tela de administração (só administradores) ──
+const USR={aba:'u',us:[],fn:[],msg:''};
+const _uNome=e=>String(e||'').replace(/@empresa\.local$/,'');
+async function abrirUsuarios(){
+  if(!_ACC.admin){ _aviso('Apenas administradores acessam essa tela.'); return; }
+  let ov=document.getElementById('usr-ov');
+  if(!ov){ ov=document.createElement('div'); ov.id='usr-ov'; ov.className='ped-ov'; ov.addEventListener('click',usrClick); ov.addEventListener('change',usrChange); document.body.appendChild(ov); }
+  ov.hidden=false; USR.msg=''; ov.innerHTML='<div class="ped-box"><p style="color:var(--mu)">Carregando…</p></div>';
+  await usrCarregar(); usrDesenha();
+}
+async function usrCarregar(){
+  const [a,b]=await Promise.all([_sb.rpc('admin_listar_usuarios'),_sb.from('funcoes_acesso').select('funcao,telas').order('funcao')]);
+  if(a.error||b.error){ USR.msg='Erro ao carregar: '+_escP((a.error||b.error).message); return; }
+  USR.us=a.data||[]; USR.fn=b.data||[];
+}
+function usrDesenha(){
+  const ov=document.getElementById('usr-ov'); if(!ov) return;
+  const eu=_ACC.nome; const fnOpts=(sel,vazio)=>`<option value="">${vazio}</option>`+USR.fn.map(f=>`<option${f.funcao===sel?' selected':''}>${_escP(f.funcao)}</option>`).join('');
+  const dt=t=>t?new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(',',''):'nunca';
+  const msg=USR.msg?`<p class="nt" style="margin:.5rem 0;color:${USR.ok===false?'var(--bad)':'var(--ok)'}">${USR.msg}</p>`:'';
+  let corpo;
+  if(USR.aba==='u'){
+    corpo=`<h3 class="ped-h3">Novo usuário</h3>
+    <div class="usr-f"><label>Usuário (login)<input id="nu-u" autocomplete="off" placeholder="ex.: maria" maxlength="30"></label>
+    <label>Nome<input id="nu-n" autocomplete="off" placeholder="Nome completo"></label>
+    <label>Senha<input id="nu-s" type="text" autocomplete="off" placeholder="mín. 6 caracteres"></label>
+    <label>Função<select id="nu-f">${fnOpts('','— escolha —')}</select></label>
+    <label class="usr-ck"><input id="nu-a" type="checkbox"> Administrador</label>
+    <button type="button" class="bt" data-usr="criar">Cadastrar</button></div>
+    <h3 class="ped-h3">Usuários (${USR.us.length})</h3>
+    <div class="tw"><table class="ped-tb"><thead><tr><th>Usuário</th><th>Nome</th><th>Função</th><th>Admin</th><th>Ativo</th><th>Último acesso</th><th></th></tr></thead><tbody>`+
+    USR.us.map((u,i)=>`<tr data-i="${i}"><td><b>${_escP(_uNome(u.email))}</b></td><td><input data-c="n" value="${_escP(u.nome||'')}"></td><td><select data-c="f">${fnOpts(u.funcao,'— sem função —')}</select></td><td class="c"><input type="checkbox" data-c="a"${u.admin?' checked':''}></td><td class="c"><input type="checkbox" data-c="t"${u.ativo?' checked':''}></td><td>${dt(u.ultimo_login)}</td><td style="white-space:nowrap"><button type="button" class="bt" data-usr="salvar" data-i="${i}">Salvar</button> <button type="button" class="bt" data-usr="senha" data-i="${i}">Nova senha</button></td></tr>`).join('')+`</tbody></table></div>
+    <p style="color:var(--mu);font-size:.8rem;margin-top:.5rem">Administradores sempre enxergam todos os dashboards e podem cadastrar usuários. Para os demais, valem os dashboards liberados na função.</p>`;
+  }else{
+    const uso=f=>USR.us.filter(u=>u.funcao===f).length;
+    corpo=`<h3 class="ped-h3">Dashboards liberados por função</h3>
+    <div class="tw"><table class="ped-tb"><thead><tr><th>Função</th>${_TELAS.map(t=>`<th class="c">${t[1]}</th>`).join('')}<th>Usuários</th><th></th></tr></thead><tbody>`+
+    USR.fn.map(f=>`<tr data-fn="${_escP(f.funcao)}"><td><b>${_escP(f.funcao)}</b></td>${_TELAS.map(t=>`<td class="c"><input type="checkbox" data-t="${t[0]}"${(f.telas||[]).includes(t[0])?' checked':''}></td>`).join('')}<td>${uso(f.funcao)}</td><td style="white-space:nowrap"><button type="button" class="bt" data-usr="fsalvar" data-fn="${_escP(f.funcao)}">Salvar</button> ${f.funcao==='Administrador'?'':`<button type="button" class="bt" data-usr="fexcluir" data-fn="${_escP(f.funcao)}">Excluir</button>`}</td></tr>`).join('')+`</tbody></table></div>
+    <h3 class="ped-h3">Nova função</h3>
+    <div class="usr-f"><label>Nome da função<input id="nf-n" autocomplete="off" placeholder="ex.: Expedição" maxlength="40"></label>
+    ${_TELAS.map(t=>`<label class="usr-ck"><input type="checkbox" data-nft="${t[0]}"> ${t[1]}</label>`).join('')}
+    <button type="button" class="bt" data-usr="fcriar">Criar função</button></div>`;
+  }
+  ov.innerHTML=`<div class="ped-box"><div class="ped-hd"><div><h2>👥 Usuários e funções</h2><p>Cadastre usuários e escolha quais dashboards cada função enxerga</p></div><button type="button" class="bt" data-usr="fechar">Fechar ✕</button></div>
+  <div class="tabs" style="margin:.8rem 0 .2rem"><button type="button" data-usr="aba" data-a="u" aria-selected="${USR.aba==='u'}">Usuários</button><button type="button" data-usr="aba" data-a="f" aria-selected="${USR.aba==='f'}">Funções e acessos</button></div>${msg}${corpo}</div>`;
+}
+async function usrClick(e){
+  const b=e.target.closest('[data-usr]'); if(!b){ if(e.target.id==='usr-ov') e.target.hidden=true; return; }
+  const k=b.dataset.usr, ov=document.getElementById('usr-ov'), $v=s=>ov.querySelector(s);
+  const fim=async(ok,msg)=>{ USR.ok=ok; USR.msg=_escP(msg||''); await usrCarregar(); usrDesenha(); };
+  if(k==='fechar'){ ov.hidden=true; return; }
+  if(k==='aba'){ USR.aba=b.dataset.a; USR.msg=''; usrDesenha(); return; }
+  b.disabled=true;
+  try{
+    if(k==='criar'){
+      const {error}=await _sb.rpc('admin_criar_usuario',{p_usuario:$v('#nu-u').value,p_nome:$v('#nu-n').value,p_senha:$v('#nu-s').value,p_funcao:$v('#nu-f').value||null,p_admin:$v('#nu-a').checked});
+      if(error) throw error; await fim(true,'Usuário cadastrado. Informe o login e a senha a ele.');
+    }else if(k==='salvar'){
+      const u=USR.us[+b.dataset.i], tr=b.closest('tr');
+      const {error}=await _sb.rpc('admin_atualizar_usuario',{p_email:u.email,p_nome:tr.querySelector('[data-c=n]').value,p_funcao:tr.querySelector('[data-c=f]').value||null,p_admin:tr.querySelector('[data-c=a]').checked,p_ativo:tr.querySelector('[data-c=t]').checked});
+      if(error) throw error; await fim(true,'Usuário atualizado.');
+    }else if(k==='senha'){
+      const u=USR.us[+b.dataset.i], s=prompt('Nova senha para '+_uNome(u.email)+' (mín. 6 caracteres):'); if(!s){ b.disabled=false; return; }
+      const {error}=await _sb.rpc('admin_redefinir_senha',{p_email:u.email,p_senha:s});
+      if(error) throw error; await fim(true,'Senha de '+_uNome(u.email)+' alterada; ele precisará entrar de novo.');
+    }else if(k==='fsalvar'||k==='fcriar'){
+      let nome,telas;
+      if(k==='fsalvar'){ const tr=b.closest('tr'); nome=b.dataset.fn; telas=[...tr.querySelectorAll('[data-t]:checked')].map(c=>c.dataset.t); }
+      else{ nome=$v('#nf-n').value.trim(); telas=[...ov.querySelectorAll('[data-nft]:checked')].map(c=>c.dataset.nft); if(!nome) throw new Error('Informe o nome da função.'); }
+      const {error}=await _sb.from('funcoes_acesso').upsert({funcao:nome,telas},{onConflict:'funcao'});
+      if(error) throw error; await fim(true,k==='fcriar'?'Função criada.':'Acessos da função "'+nome+'" salvos.');
+    }else if(k==='fexcluir'){
+      const n=b.dataset.fn, uso=USR.us.filter(u=>u.funcao===n).length;
+      if(uso){ throw new Error('Há '+uso+' usuário(s) nessa função. Troque a função deles antes de excluir.'); }
+      if(!confirm('Excluir a função "'+n+'"?')){ b.disabled=false; return; }
+      const {error}=await _sb.from('funcoes_acesso').delete().eq('funcao',n); if(error) throw error; await fim(true,'Função excluída.');
+    }
+  }catch(err){ USR.ok=false; USR.msg=_escP(err.message||String(err)); usrDesenha(); }
+}
+function usrChange(){ /* sem ação: alterações só valem ao clicar em Salvar */ }
+
 // ---- Navigation ----
 let _dE=null, _dP=null, _bootedE=false, _bootedP=false;
 let _curSection='home';
 
 function openSection(s){
+  if((s==='g'||s==='e'||s==='p')&&!_secOk(s)){ _aviso('Seu perfil não tem acesso a esse dashboard.'); s='home'; }
   _curSection=s;
   document.getElementById('sect-home').classList.toggle('active', s==='home');
   document.getElementById('sect-e').classList.toggle('active', s==='e');
@@ -1057,6 +1174,7 @@ function openSection(s){
 
 // abre uma aba específica de Estoque ('e') ou Pedidos ('p') a partir da tela inicial
 function irAba(sec,tab){
+  if(sec==='p'&&!(tab==='cal'?temTela('cal'):temTela('p'))||sec==='e'&&!temTela('e')){ _aviso('Seu perfil não tem acesso a esse dashboard.'); return; }
   try{ localStorage.setItem('lt-tab-'+sec,tab); }catch(e){}
   const ja=sec==='e'?_bootedE:_bootedP;
   if(sec==='e') window._pendGE={};
@@ -1582,8 +1700,9 @@ async function carregarPedidosSupa(){
   return out;
 }
 
-function abrirDashboard(){
+async function abrirDashboard(){
   iniciarVigiaSessao();
+  await carregarAcesso(); aplicarAcesso();
   document.getElementById('lk').hidden=true;
   document.getElementById('th').hidden=false;
   const btnSair=document.getElementById('btn-sair');
@@ -1630,7 +1749,7 @@ async function entrar(){
     try{ sessionStorage.removeItem('_sess_pedidos'); }catch(se){}
     // 5. Entra no dashboard
     q('lp').value='';
-    abrirDashboard();
+    await abrirDashboard();
   }catch(x){
     console.error('[login]', x);
     er.textContent = x.message==='Invalid login credentials'
@@ -1658,7 +1777,7 @@ async function entrar(){
     _dP={rows:pedidosRows};
     _dE=await carregarErica();
     let sec=''; try{ sec=localStorage.getItem('lt-sec')||''; }catch(e){}
-    abrirDashboard();
+    await abrirDashboard();
     if(sec==='e'||sec==='p'||sec==='g') openSection(sec);
   }catch(e){ console.warn('[restore]',e); }
   finally{ if(b){b.disabled=false;b.textContent='Entrar';} }
@@ -7053,8 +7172,9 @@ async function renderCal(){
 }
 async function go(tab){
   closeSB();
+  const TABS_OK=TABS.filter(t=>window._tabPermP?window._tabPermP(t.k):true); if(TABS_OK.length&&!TABS_OK.some(t=>t.k===tab)) tab=TABS_OK[0].k;
   cur=tab;try{history.replaceState(null,'','#'+tab);localStorage.setItem('lt-tab-p',tab)}catch(e){}
-  $('#p-tabs').innerHTML=TABS.map(t=>`<button role="tab" type="button" data-tab="${t.k}" aria-selected="${t.k===tab}">${t.ic} ${t.l}</button>`).join('');
+  $('#p-tabs').innerHTML=TABS_OK.map(t=>`<button role="tab" type="button" data-tab="${t.k}" aria-selected="${t.k===tab}">${t.ic} ${t.l}</button>`).join('');
   renderNav();
   const cg=$('#cg');
   const htb=document.getElementById('hist-toggle-bar');
