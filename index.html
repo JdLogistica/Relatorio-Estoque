@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261201-1157">
+<meta name="version" content="20261201-1201">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1251,7 +1251,7 @@ async function abrirPedido(id,loja){
   })();
   if(p._soWms){ const el=document.getElementById('ped-itens'); if(el) el.innerHTML='<p class="mu2" style="padding:1rem">Pedido registrado só no WMS (nº '+_escP(p.pedido_wms||'')+'), ainda sem pedido correspondente no ERP — itens e NF-e aparecem quando o pedido do ERP for importado.</p>'; return; }
   try{
-    const {data,error}=await _sb.from('itens').select('pedido_id,loja,seq,cod_produto,principal,descricao,marca,qtde,saldo,total')
+    const {data,error}=await _sb.from('itens_atuais').select('pedido_id,loja,seq,cod_produto,principal,descricao,marca,qtde,saldo,total')
       .eq('pedido_id',Number(id)).eq('loja',loja).order('seq');
     if(error) throw error;
     const el=document.getElementById('ped-itens'); if(!el) return;
@@ -1297,7 +1297,7 @@ async function _dvLojaErica(D){
   try{
     const pd=Number(String(D.meta&&D.meta.pd||'').replace(/\D/g,'')); if(!pd) return;
     let all=[],f=0;
-    for(;;){ const {data,error}=await _sb.from('itens').select('loja,cod_produto,principal,descricao,marca,qtde,saldo,total').eq('pedido_id',pd).order('seq').range(f,f+999);
+    for(;;){ const {data,error}=await _sb.from('itens_atuais').select('loja,cod_produto,principal,descricao,marca,qtde,saldo,total').eq('pedido_id',pd).order('seq').range(f,f+999);
       if(error) throw error; all=all.concat(data||[]); if(!data||data.length<1000) break; f+=1000; }
     if(!all.length) return;
     const lojas=[...new Set(all.map(r=>r.loja))], m=new Map();
@@ -1321,13 +1321,13 @@ async function _dvPedidosExtras(D){
     const nz=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
     const cobre=new Set(D.dv.map(r=>r.lj).filter(Boolean));
     let ps=[],f=0;
-    for(;;){ const {data,error}=await _sb.from('pedidos').select('id,loja,cli,tp').or('tp.ilike.%SEPARAR%,cli.ilike.%DIVERG%').order('loja').order('id').range(f,f+999);
+    for(;;){ const {data,error}=await _sb.from('pedidos_atuais').select('id,loja,cli,tp').or('tp.ilike.%SEPARAR%,cli.ilike.%DIVERG%').order('loja').order('id').range(f,f+999);
       if(error) throw error; ps=ps.concat(data||[]); if(!data||data.length<1000) break; f+=1000; }
     ps=ps.filter(p=>!cobre.has(p.loja)&&(/(^|[^A-Z])N(AO)? ?SEPARAR/.test(nz(p.tp))||nz(p.cli).includes('DIVERGENCIA DE ESTOQUE')));
     const por=new Map(); ps.forEach(p=>{ const k=String(p.id).replace(/\D/g,''); if(k) por.set(p.loja+'|'+k,p); });
     const ids=[...new Set([...por.values()].map(p=>Number(String(p.id).replace(/\D/g,''))))];
     for(let i=0;i<ids.length;i+=60){ let g=0;
-      for(;;){ const {data,error}=await _sb.from('itens').select('pedido_id,loja,cod_produto,descricao,marca,qtde,saldo,total').in('pedido_id',ids.slice(i,i+60)).order('pedido_id').order('seq').range(g,g+999);
+      for(;;){ const {data,error}=await _sb.from('itens_atuais').select('pedido_id,loja,cod_produto,descricao,marca,qtde,saldo,total').in('pedido_id',ids.slice(i,i+60)).order('pedido_id').order('seq').range(g,g+999);
         if(error) throw error;
         (data||[]).forEach(t=>{ if(!por.has(t.loja+'|'+t.pedido_id)) return; D.dv.push({p:String(t.cod_produto||'').trim(),d:String(t.descricao||'').trim(),m:String(t.marca||'').trim(),q:Number(t.qtde)||0,s:Number(t.saldo)||0,v:Number(t.total)||0,lj:t.loja,ped:String(t.pedido_id)}); });
         if(!data||data.length<1000) break; g+=1000; } }
@@ -1623,7 +1623,7 @@ async function carregarPedidosSupa(){
   let all = [], from = 0, hasMore = true;
   while(hasMore){
     const {data, error} = await _sb
-      .from('pedidos')
+      .from('pedidos_atuais')
       .select('id,loja,cli,vend,conf,tp,tp2,sit,urg,canc,dia,exp,mes,hr_emissao,hr_sep_ini,hr_sep_fim,dt_sep_ini,dt_sep_fim,tempo_sep,hr_exp,dt_exp,dt_nf,hr_nf,dt_coleta,hr_coleta')
       .order('dia', {ascending:false}).order('loja').order('id')
       .range(from, from + PAGE - 1);
@@ -2316,6 +2316,7 @@ async function importarItens(input, lojaHint){
       if(st) st.textContent='Enviando... '+ok+'/'+valid.length;
     }
     if(lbl) lbl.className='imp-card done';
+    { const {error:e2}=await _sb.rpc('sincronizar_atuais',{p_loja:loja,p_lote:null}); if(e2) console.warn('[sincronizar_atuais]',e2); }
     registrarImport('itens',loja,file.name,valid.length); window._ITG=null; window._itgLoad=null;
     if(st){st.textContent=valid.length+' itens sincronizados!';st.className='imp-status ok';}
     _itensDash=null; // força recarregamento via RPC na próxima visita ao tab
@@ -2510,6 +2511,7 @@ async function enviarAoSupabase(pedidos, lojaDefault, statusEl){
   const rows = pedidos
     .map(r => _normalizarRow(r, lojaDefault))
     .filter(r => r.id && r.loja);
+  const _lote=String(Date.now()); rows.forEach(r=>{ r.lote=_lote; });
 
   if(rows.length === 0){
     statusEl.textContent='⚠️ Nenhum pedido válido para enviar (verifique a coluna "Pedido" na planilha).';
@@ -2535,6 +2537,8 @@ async function enviarAoSupabase(pedidos, lojaDefault, statusEl){
     ok+=batch.length;
     statusEl.textContent=`📤 Enviando... ${ok}/${rows.length}`;
   }
+  // só vale o que veio neste arquivo: os demais pedidos da filial continuam na base, mas deixam de aparecer nas telas
+  for(const lj of [...new Set(rows.map(r=>r.loja))]){ const {error:e2}=await _sb.rpc('sincronizar_atuais',{p_loja:lj,p_lote:_lote}); if(e2) console.warn('[sincronizar_atuais]',e2); }
   statusEl.textContent=`✅ ${rows.length} pedidos sincronizados!`;
   statusEl.className='imp-status ok';
 }
@@ -3300,14 +3304,14 @@ async function carregarPedDiv(){
  if(_dvPed) return _dvPed;
  const sel='id,loja,cli,vend,conf,tp,tp2,sit,urg,canc,dia,exp,mes,hr_emissao,hr_sep_ini,hr_sep_fim,dt_sep_ini,dt_sep_fim,tempo_sep,hr_exp,dt_exp,dt_nf,hr_nf,dt_coleta,hr_coleta';
  let all=[],from=0;
- for(;;){ const {data,error}=await _sb.from('pedidos').select(sel).or('tp.ilike.%SEPARAR%,cli.ilike.%DIVERG%').order('dia',{ascending:false}).order('loja').order('id').range(from,from+999);
+ for(;;){ const {data,error}=await _sb.from('pedidos_atuais').select(sel).or('tp.ilike.%SEPARAR%,cli.ilike.%DIVERG%').order('dia',{ascending:false}).order('loja').order('id').range(from,from+999);
   if(error) throw error; all=all.concat(data||[]); if(!data||data.length<1000) break; from+=1000; }
  const vis=new Set(); all=all.filter(r=>{ const k=r.loja+'|'+r.id; if(vis.has(k)||!(_dvNS(r)||_dvDE(r))) return false; vis.add(k); return true; });
  // itens de cada pedido (linhas, peças e valor)
  const tot=new Map();
  try{ const ids=[...new Set(all.map(r=>Number(r.id)).filter(Number.isFinite))];
   for(let i=0;i<ids.length;i+=60){ let f=0;
-   for(;;){ const {data,error}=await _sb.from('itens').select('pedido_id,loja,qtde,total').in('pedido_id',ids.slice(i,i+60)).order('pedido_id').order('seq').range(f,f+999);
+   for(;;){ const {data,error}=await _sb.from('itens_atuais').select('pedido_id,loja,qtde,total').in('pedido_id',ids.slice(i,i+60)).order('pedido_id').order('seq').range(f,f+999);
     if(error) throw error; (data||[]).forEach(t=>{ const k=t.loja+'|'+t.pedido_id,o=tot.get(k)||{n:0,q:0,v:0}; o.n++; o.q+=Number(t.qtde)||0; o.v+=Number(t.total)||0; tot.set(k,o); });
     if(!data||data.length<1000) break; f+=1000; } }
  }catch(e){ console.warn('[divergências: itens]',e); }
@@ -3321,7 +3325,7 @@ async function dvDatas(R){
  const aplica=()=>{ const falta=new Set(); rows.forEach(r=>{ const id=String(r.ped||'').trim(); if(!id||r.dia||r._dd) return; const d=m.get((r.lj||'')+'|'+id)||m.get('|'+id); if(d) r.dia=d; else falta.add(id); }); return falta; };
  const falta=aplica(); if(!falta.size) return;
  try{ const ids=[...falta];
-  for(let i=0;i<ids.length;i+=60){ const {data,error}=await _sb.from('pedidos').select('id,loja,dia').in('id',ids.slice(i,i+60)); if(error) throw error;
+  for(let i=0;i<ids.length;i+=60){ const {data,error}=await _sb.from('pedidos_atuais').select('id,loja,dia').in('id',ids.slice(i,i+60)); if(error) throw error;
    (data||[]).forEach(r=>{ const d=r.dia&&String(r.dia).slice(0,10); if(!d) return; m.set(r.loja+'|'+r.id,d); if(!m.has('|'+r.id)) m.set('|'+r.id,d); }); }
   aplica();
  }catch(e){ console.warn('[divergências: datas]',e); }
@@ -4513,7 +4517,7 @@ const _pwNz=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase
 async function _itensLL(ids){
   const M=new Map(), L=[...new Set((ids||[]).map(x=>Number(x)).filter(x=>x>0))];
   for(let i=0;i<L.length;i+=150){ const ch=L.slice(i,i+150); let from=0;
-    while(true){ const {data,error}=await _sb.from('itens').select('pedido_id,qtde').eq('loja','LL').in('pedido_id',ch).order('pedido_id').order('seq').range(from,from+999);
+    while(true){ const {data,error}=await _sb.from('itens_atuais').select('pedido_id,qtde').eq('loja','LL').in('pedido_id',ch).order('pedido_id').order('seq').range(from,from+999);
       if(error) throw error; (data||[]).forEach(r=>{ const k=String(r.pedido_id), o=M.get(k)||{n:0,q:0}; o.n++; o.q+=(+r.qtde||0); M.set(k,o); });
       if(!data||data.length<1000) break; from+=1000; } }
   return M;
@@ -5563,7 +5567,7 @@ async function carregarItemBusca(term){
   try{
     const PAGE=1000; let from=0;
     while(from<20000){
-      let q=_sb.from('itens').select('pedido_id,loja,seq,cod_produto,principal,descricao,marca,qtde,saldo,total');
+      let q=_sb.from('itens_atuais').select('pedido_id,loja,seq,cod_produto,principal,descricao,marca,qtde,saldo,total');
       if(tc) q=q.or(tc.split(';').map(t=>`cod_produto.ilike.*${t}*,principal.ilike.*${t}*`).join(','));
       if(td) q=q.or(td.split(';').map(t=>`descricao.ilike.*${t}*`).join(','));
       const {data,error}=await q.order('pedido_id',{ascending:false}).order('loja').order('seq').range(from,from+PAGE-1);
@@ -6764,12 +6768,12 @@ async function esBuscarPedido(){
   if(!id){ msg.textContent='Digite o número do pedido.'; return; }
   msg.textContent='Buscando…';
   try{
-    let q=_sb.from('pedidos').select('id,loja,cli,vend,conf,sit,dia,tp,canc').eq('id',id); if(lj) q=q.eq('loja',lj);
+    let q=_sb.from('pedidos_atuais').select('id,loja,cli,vend,conf,sit,dia,tp,canc').eq('id',id); if(lj) q=q.eq('loja',lj);
     const {data,error}=await q; if(error) throw error;
     if(!data||!data.length){ msg.textContent='Pedido '+id+' não encontrado'+(lj?' na filial '+lj:'')+'.'; ES.ped=null; ES.itens=[]; ES.sel=null; esDesenhaReg(); return; }
     let p=data[0];
     if(data.length>1){ const esc2=_eh; msg.innerHTML='O pedido '+_eh(id)+' existe nas duas filiais — escolha a filial acima e busque de novo.'; return; }
-    const {data:it,error:e2}=await _sb.from('itens').select('seq,cod_produto,principal,descricao,marca,qtde,total').eq('pedido_id',Number(id)).eq('loja',p.loja).order('seq');
+    const {data:it,error:e2}=await _sb.from('itens_atuais').select('seq,cod_produto,principal,descricao,marca,qtde,total').eq('pedido_id',Number(id)).eq('loja',p.loja).order('seq');
     if(e2) throw e2;
     // separador / conferente do WMS (quando o pedido passou pelo WMS)
     let sepW='',confW='';
@@ -7986,7 +7990,7 @@ async function _carregarItensLT(ids){
   for(let i=0;i<falta.length;i+=100){
     const ch=falta.slice(i,i+100), rows=[]; let from=0;
     while(true){
-      const {data,error}=await _sb.from('itens').select('pedido_id,qtde').eq('loja','LT').in('pedido_id',ch.map(Number)).order('pedido_id').order('seq').range(from,from+999);
+      const {data,error}=await _sb.from('itens_atuais').select('pedido_id,qtde').eq('loja','LT').in('pedido_id',ch.map(Number)).order('pedido_id').order('seq').range(from,from+999);
       if(error) throw error; rows.push(...(data||[])); if(!data||data.length<1000) break; from+=1000;
     }
     ch.forEach(id=>C['LT|'+id]={skus:0,qt:0});
@@ -8308,7 +8312,7 @@ async function carregarItensGer(){
   window._itgLoad=(async()=>{
     let all=[],from=0;
     for(;;){
-      const {data,error}=await _sb.from('itens').select('pedido_id,loja,cod_produto,descricao,marca,qtde,total').order('loja').order('pedido_id').order('seq').range(from,from+999);
+      const {data,error}=await _sb.from('itens_atuais').select('pedido_id,loja,cod_produto,descricao,marca,qtde,total').order('loja').order('pedido_id').order('seq').range(from,from+999);
       if(error) throw error; all=all.concat(data||[]); if(!data||data.length<1000) break; from+=1000;
     }
     const m=new Map();
