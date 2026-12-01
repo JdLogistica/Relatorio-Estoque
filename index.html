@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261201-1126">
+<meta name="version" content="20261201-1146">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -4822,9 +4822,25 @@ async function carregarSaldoWms(){
   }catch(e){ console.warn('[saldo WMS: posições]',e); }
   try{ const E=await carregarEstoqueWms();
     const posOk=new Set(lojas); // filiais que já têm Estoque Posição
-    E.forEach(r=>{ const pk=posOk.has(r.loja)&&fonte[r.loja]==='Estoque Posição'; const k=_swKey(r.loja,r.referencia);
+    const posQ={...quando}, ewQ={}; // data de cada fonte por filial
+    E.forEach(r=>{ const t=r.importado_em?Date.parse(r.importado_em):0; if(t>(ewQ[r.loja]||0)) ewQ[r.loja]=t; });
+    // Estoque WMS mais recente que o Estoque Posição: passa a valer sozinho (só o que veio na última importação)
+    const nv=new Set([...posOk].filter(l=>fonte[l]==='Estoque Posição'&&(ewQ[l]||0)>(posQ[l]||0))), novo=l=>nv.has(l);
+    // o Estoque WMS traz a referência cortada (10 caracteres): o produto é identificado pelo código WMS, para não contar duas vezes
+    const cwKey=new Set(); map.forEach(o=>{ if(o.cw) cwKey.add(o.lj+'|'+o.cw); });
+    const agg=new Map();
+    E.forEach(r=>{ if(!novo(r.loja)) return; const kk=r.loja+'|'+_cwLimpo(r.cod_produto), g=agg.get(kk)||{q:0,pos:new Set(),r};
+      g.q+=Number(r.qtde)||0; if(r.endereco){ const e=String(r.endereco).trim(), pid=e.split('->')[0].trim(); g.pos.add(end.get(r.loja+'|'+pid.replace(/^0+(?=\d)/,''))||end.get(r.loja+'|'+Number(pid))||e); } agg.set(kk,g); _qd(r.loja,r.importado_em); });
+    if(agg.size){ const vistos=new Set();
+      map.forEach(o=>{ if(!novo(o.lj)) return; const kk=o.lj+'|'+o.cw, g=agg.get(kk); if(g){ o.q=g.q; o.pos=g.pos; vistos.add(kk); } else { o.q=0; o.pos=new Set(); } });
+      agg.forEach((g,kk)=>{ if(vistos.has(kk)) return; const r=g.r, k=_swKey(r.loja,r.referencia); if(map.has(k)) return;
+        map.set(k,{q:g.q,pos:g.pos,cw:_cwLimpo(r.cod_produto),d:r.descricao||'',lj:r.loja,ref:String(r.referencia||'').trim().toUpperCase(),ew:true}); });
+      lojas.forEach(l=>{ if(novo(l)) fonte[l]='Estoque WMS'; });
+    }
+    E.forEach(r=>{ if(novo(r.loja)) return; const pk=posOk.has(r.loja)&&fonte[r.loja]==='Estoque Posição'; const k=_swKey(r.loja,r.referencia);
       // filial com Estoque Posição: o Estoque WMS só completa os itens que o relatório de posições não trouxe
       if(pk&&map.has(k)&&!map.get(k).ew) return;
+      if(pk&&cwKey.has(r.loja+'|'+_cwLimpo(r.cod_produto))) return; // mesmo produto, referência cortada
       const o=map.get(k)||{q:0,pos:new Set(),cw:_cwLimpo(r.cod_produto),d:r.descricao||'',lj:r.loja,ref:String(r.referencia||'').trim().toUpperCase(),ew:pk};
       if(pk&&!map.has(k)) soEw[r.loja]=(soEw[r.loja]||0)+1;
       o.q+=Number(r.qtde)||0; if(r.endereco){ const e=String(r.endereco).trim(); o.pos.add(end.get(r.loja+'|'+e.replace(/^0+(?=\d)/,''))||end.get(r.loja+'|'+Number(e))||e); } map.set(k,o); fonte[r.loja]=fonte[r.loja]||'Estoque WMS'; _qd(r.loja,r.importado_em); });
