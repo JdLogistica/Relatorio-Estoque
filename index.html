@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261201-1212">
+<meta name="version" content="20261201-1253">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -556,6 +556,16 @@ table th.r button,table th[style*="text-align:right"] button{justify-content:cen
 [data-t=light] table:not(.hd-tb):not(.wms-map):not(.imp-ult) thead th,[data-t=light] table.pft th{background:#1f1f1f;color:#fff;font-weight:800;border-bottom:3px solid var(--y);letter-spacing:.01em}
 [data-t=light] table:not(.hd-tb):not(.wms-map):not(.imp-ult) thead th button,[data-t=light] table:not(.hd-tb):not(.wms-map) thead th *{color:#fff}
 [data-t=light] table:not(.hd-tb):not(.wms-map):not(.imp-ult) thead th small{color:#d6d4cc;font-weight:600}
+
+/* ── Divergência de estoque: tabelas identificadas e expansíveis ── */
+.dvbl{margin:0 0 1rem;border:1px solid var(--bd);border-radius:var(--r);background:var(--sf);overflow:hidden}
+.dvbl-h{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;padding:.55rem .8rem;background:#000;color:#f4f3ee;border-bottom:3px solid #FFC500}
+.dvbl-n{background:#FFC500;color:#0a0a0a;font-weight:800;font-size:.7rem;padding:.15rem .55rem;border-radius:999px;letter-spacing:.04em;white-space:nowrap}
+.dvbl-h b{font-size:.95rem}.dvbl-h small{color:#a09f98;flex:1;min-width:10rem;font-size:.76rem}
+.dvbl-h .bt{background:#1f1f1f;color:#f4f3ee;border-color:#2c2c2c;padding:.3rem .7rem;font-size:.8rem}
+.dvbl-b{padding:.6rem}.dvbl-b>.pn{box-shadow:none;border:0;padding:0;margin:0!important;background:none}
+.dvbl-full{position:fixed;inset:.6rem;z-index:350;margin:0;overflow:auto;box-shadow:0 0 0 100vmax rgba(0,0,0,.65)}
+.dvbl-full .tw{max-height:none!important}.dvbl-full .dvbl-h{position:sticky;top:0;z-index:3}
 </style>
 <script>
 // ── Versão do painel: mostra no rodapé e avisa quando há versão nova publicada (cada navegador guarda a página em cache) ──
@@ -3178,6 +3188,12 @@ function buildFilters(){
   '<div class="fa"><button id="clr" class="bt" type="button">Limpar filtros</button><button id="exp" class="bt" type="button">Exportar Excel</button></div>';
 }
 function syncFilters(){const s=S[cur];$('#q').value=s.q;document.querySelectorAll('.fsel').forEach(e=>e.value=s.sel[e.dataset.k]||'')}
+// ── Divergências: blocos identificados (Tabela 1/2/3) com botão de expandir ──
+const DVX={};
+const dvBloco=(id,n,titulo,sub,corpo)=>`<section class="dvbl${DVX[id]?' dvbl-full':''}" id="dvbl-${id}"><div class="dvbl-h"><span class="dvbl-n">TABELA ${n}</span><b>${titulo}</b><small>${sub}</small><button type="button" class="bt dvbl-x" data-dvx="${id}">${DVX[id]?'✕ Recolher':'⤢ Expandir'}</button></div><div class="dvbl-b">${corpo}</div></section>`;
+function dvX(id,on){ DVX[id]=on; const s=document.getElementById('dvbl-'+id); if(s){ s.classList.toggle('dvbl-full',on); const b=s.querySelector('[data-dvx]'); if(b) b.textContent=on?'✕ Recolher':'⤢ Expandir'; } }
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-dvx]'); if(b) dvX(b.dataset.dvx,!DVX[b.dataset.dvx]); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') Object.keys(DVX).filter(k=>DVX[k]).forEach(k=>dvX(k,false)); });
 // ── Divergências: evolução do relatório da Erica × pedido hoje ──
 function dvEvoHtml(){
  const R=(D.dvEvo||[]).filter(r=>gfPass(r,'dv')); if(!R.length) return '';
@@ -3199,7 +3215,10 @@ function render(){
  $('#e-kp').innerHTML=(t.note?`<p class="nt">${t.note()}</p>`:'')+kpiHtml(t.kpi(rs));
  t.ch.forEach((c,i)=>{const el=$('#c'+i);draw(cur,c,el)});
  document.querySelectorAll('[data-hm]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.hm==hm));
- $('#e-tb').innerHTML=(cur==='dv'?dvEvoHtml():'')+tableHtml(rs);
+ if(cur==='dv'){ const ev=dvEvoHtml();
+  $('#e-tb').innerHTML=(ev?dvBloco('evo',1,'Evolução — relatório da Erica × pedido de hoje','o que estava no relatório da Erica e o que está no pedido hoje, com a redução por produto',ev):'')+
+   dvBloco('lista',2,'Divergências de estoque — lista atual','itens do pedido de divergência de hoje, com saldo ERP/WMS, locações e classe 80/20',tableHtml(rs)); }
+ else $('#e-tb').innerHTML=tableHtml(rs);
  const c=$('#clr');c.disabled=!n;c.textContent=n?`Limpar filtros (${n})`:'Limpar filtros';
 }
 function overview(){
@@ -3424,12 +3443,12 @@ async function painelPedDiv(){
  const th=(t,r)=>`<th${r?' style="text-align:right"':''}>${t}</th>`;
  let hs=document.getElementById('dv-histsec'); if(!hs){ hs=document.createElement('section'); hs.id='dv-histsec'; hs.style.cssText='margin:0 0 .9rem'; $('#e-kp').insertAdjacentElement('beforebegin',hs); }
  hs.innerHTML=dvHistHtml();
- box.innerHTML=`<article class="pn"><h3>🧾 Pedidos de divergência de estoque <small style="font-weight:400;color:var(--mu)">— transportadora “Não separar” e/ou cliente “Divergência de estoque” · clique no pedido para ver os detalhes</small></h3>`+
+ box.innerHTML=dvBloco('ped',3,'Pedidos de divergência de estoque','pedidos com transportadora “Não separar” e/ou cliente “Divergência de estoque”',`<article class="pn"><h3>🧾 Pedidos de divergência de estoque <small style="font-weight:400;color:var(--mu)">— transportadora “Não separar” e/ou cliente “Divergência de estoque” · clique no pedido para ver os detalhes</small></h3>`+
   `<div class="kp" style="margin-bottom:.6rem">${kpiHtml([['Pedidos',N(A.length),lj],['Transportadora “Não separar”',N(nNS),PC(nNS,A.length)+' dos pedidos'],['Cliente “Divergência de estoque”',N(nDE),PC(nDE,A.length)+' dos pedidos'],['Peças',N(pcs),'soma dos itens dos pedidos'],['Valor',BRL(val),'total dos itens']])}</div>`+
   (A.length?`<div class="tw" style="max-height:440px;overflow:auto"><table class="ped-tb"><thead><tr>${th('Pedido')}${th('Filial')}${th('Emissão')}${th('Cliente')}${th('Vendedor')}${th('Transportadora')}${th('Motivo')}${th('Situação')}${th('Itens',1)}${th('Peças',1)}${th('Valor',1)}</tr></thead><tbody>`+
    A.map(r=>`<tr class="ped-row" data-pid="${esc(r.id)}" data-pl="${esc(r.loja)}" style="cursor:pointer"><td><b>${esc(r.id)}</b></td><td>${esc(r.loja)}</td><td>${dt(r.dia)}</td><td>${esc(r.cli||'—')}</td><td>${esc(r.vend||'—')}</td><td>${esc(r.tp||'—')}</td><td>${bdg(r)}</td><td>${esc(r.sit||'—')}</td><td style="text-align:right">${r._n==null?'—':N(r._n)}</td><td style="text-align:right">${r._q==null?'—':N(r._q)}</td><td style="text-align:right">${r._v==null?'—':BRL(r._v)}</td></tr>`).join('')+
    `</tbody></table></div><div style="margin-top:.5rem"><button class="bt" type="button" id="dv-ped-csv" style="font-size:.75rem;padding:.2rem .6rem">Exportar Excel</button></div>`
-   :'<p style="color:var(--mu)">Nenhum pedido encontrado para o filtro de filial escolhido.</p>')+`</article>`;
+   :'<p style="color:var(--mu)">Nenhum pedido encontrado para o filtro de filial escolhido.</p>')+`</article>`);
  DVH.A=A0; dvHistDesenha();
  const b=document.getElementById('dv-ped-csv'); if(b) b.onclick=()=>{ const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   const lin=A.map(r=>[r.id,r.loja,dt(r.dia),r.cli,r.vend,r.tp,[r._ns?'Não separar':'',r._de?'Divergência de estoque':''].filter(Boolean).join(' + '),r.sit,r._n??'',r._q??'',r._v??''].map(q).join(';'));
