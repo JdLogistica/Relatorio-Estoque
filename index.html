@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261201-0821">
+<meta name="version" content="20261201-0829">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -7090,16 +7090,18 @@ function calGrafHtml(){
   CAL.aus.forEach(a=>{ if(!ids.has(a.funcionario_id)||!AUS.has(a.tipo)||a.data.slice(0,4)!==String(y)) return; const m=+a.data.slice(5,7)-1, w=_cDow(a.data); if(w===0||w===6||fer[a.data]) return; mes[m].aus[a.tipo]++; });
   const dados=mes.map(o=>{ const aus=o.du?Object.values(o.aus).reduce((s,v)=>s+v,0)/o.du:0; return {pres:tot-aus,aus,o}; });
   const f1=v=>v.toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:1});
-  const W=1000,H=175,Lm=34,R=12,T=22,B=24,pw=W-Lm-R,ph=H-T-B,sl=pw/12,mx=Math.max(tot*1.15,tot+1), yy=v=>T+ph*(1-v/mx);
+  const W=1000,H=192,Lm=34,R=12,T=22,B=40,pw=W-Lm-R,ph=H-T-B,sl=pw/12,mx=Math.max(tot*1.15,tot+1), yy=v=>T+ph*(1-v/mx);
   let g=''; const passo=tot>=20?Math.ceil(tot/4/5)*5:Math.max(1,Math.ceil(tot/4));
   for(let v=0;v<=tot;v+=passo) g+=`<line x1="${Lm}" x2="${W-R}" y1="${yy(v).toFixed(1)}" y2="${yy(v).toFixed(1)}" stroke="var(--ln)"/><text x="${Lm-5}" y="${(yy(v)+4).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--mu)">${v}</text>`;
   dados.forEach((d,i)=>{ const bx=Lm+sl*i+sl*.2, bw=sl*.6, bh=ph*d.pres/mx, o=d.o;
     const det=['Férias','Folga','Falta','Outro'].filter(k=>o.aus[k]).map(k=>`${k} ${f1(o.aus[k]/o.du)}`).join(' · ');
+    if(d.aus>0){ const ch=Math.max(3,ph*d.aus/mx); g+=`<rect x="${bx.toFixed(1)}" y="${(T+ph-bh-ch).toFixed(1)}" width="${bw.toFixed(1)}" height="${ch.toFixed(1)}" rx="2" fill="var(--bad)" opacity=".85"/>`; }
     g+=`<rect x="${bx.toFixed(1)}" y="${(T+ph-bh).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="var(--y)"><title>${CAL_MES[i]}: média de ${f1(d.pres)} funcionários ativos por dia útil (de ${tot} no total) · ${f1(d.aus)} ausentes/dia${det?' ('+det+')':''} · ${o.du} dias úteis</title></rect>`+
        `<text x="${(bx+bw/2).toFixed(1)}" y="${(T+ph-bh+13).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="800" fill="#111">${f1(d.pres)}</text>`+
-       `<text x="${(bx+bw/2).toFixed(1)}" y="${H-9}" text-anchor="middle" font-size="10" fill="var(--mu)">${CAL_MES[i].slice(0,3)}</text>`; });
+       `<text x="${(bx+bw/2).toFixed(1)}" y="${H-22}" text-anchor="middle" font-size="10" fill="var(--mu)">${CAL_MES[i].slice(0,3)}</text>`+
+       `<text x="${(bx+bw/2).toFixed(1)}" y="${H-8}" text-anchor="middle" font-size="10.5" font-weight="${d.aus?800:400}" fill="${d.aus?'var(--bad)':'var(--mu)'}">${d.aus?'−'+f1(d.aus):'0'}</text>`; });
   g+=`<line x1="${Lm}" x2="${W-R}" y1="${yy(tot).toFixed(1)}" y2="${yy(tot).toFixed(1)}" stroke="var(--bad)" stroke-width="1.8" stroke-dasharray="6 4"/><text x="${Lm+4}" y="${(yy(tot)-5).toFixed(1)}" text-anchor="start" font-size="11" font-weight="700" fill="var(--bad)">Total de ativos: ${tot}</text>`;
-  return `<h3 style="margin-top:0">👥 Funcionários ativos × total — ${y} <small style="font-weight:400;color:var(--mu)">— colunas: média de ativos presentes por dia útil (descontando férias, folgas e faltas) · linha: total de ativos${CAL.F.loja||CAL.F.funcao?' · filtro: '+[CAL.F.loja,CAL.F.funcao].filter(Boolean).join(' / '):''}</small></h3><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="Funcionários ativos por mês e total">${g}</svg>`;
+  return `<h3 style="margin-top:0">👥 Funcionários ativos × total — ${y} <small style="font-weight:400;color:var(--mu)">— colunas: média de ativos presentes por dia útil (descontando férias, folgas e faltas) · topo vermelho e número vermelho abaixo do mês: ausentes por dia · linha: total de ativos${CAL.F.loja||CAL.F.funcao?' · filtro: '+[CAL.F.loja,CAL.F.funcao].filter(Boolean).join(' / '):''}</small></h3><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="Funcionários ativos por mês e total">${g}</svg>`;
 }
 function calDesenha(partes){
   const cg=document.getElementById('cg'); if(!cg) return;
