@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261201-1206">
+<meta name="version" content="20261201-1212">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1037,7 +1037,7 @@ async function carregarErica(){
 // ══ Acesso por função + administração de usuários ═══════════════════════════════════════
 // Cada usuário tem uma função (usuarios_auth.funcao) e cada função libera dashboards (funcoes_acesso.telas):
 // g = Visão gerencial · e = Estoque · p = Pedidos · cal = Calendário de férias. Administradores veem tudo.
-const _TELAS=[['g','📊 Visão gerencial'],['e','📦 Estoque'],['p','📋 Pedidos'],['cal','📅 Calendário']];
+const _TELAS=[['g','📊 Visão gerencial'],['e','📦 Estoque'],['p','📋 Pedidos'],['cal','📅 Calendário'],['usr','👥 Ver usuários (só consulta)']];
 window._ACC={ok:false,admin:false,gestor:false,funcao:'',nome:'',telas:new Set()};
 const temTela=t=>!_ACC.ok||_ACC.telas.has(t);
 const _secOk=s=>s==='p'?(temTela('p')||temTela('cal')):temTela(s);
@@ -1048,14 +1048,14 @@ async function carregarAcesso(){
     const {data:{session}}=await _sb.auth.getSession(); if(!session) return;
     const {data:u,error}=await _sb.from('usuarios_auth').select('admin,funcao,nome').eq('email',session.user.email).maybeSingle(); if(error) throw error;
     let telas=new Set();
-    if(u&&u.admin) _TELAS.forEach(t=>telas.add(t[0]));
-    else if(u&&u.funcao){ const {data:f,error:e2}=await _sb.from('funcoes_acesso').select('telas').eq('funcao',u.funcao).maybeSingle(); if(e2) throw e2; ((f&&f.telas)||[]).forEach(t=>telas.add(t)); }
+    if(u&&u.admin) _TELAS.forEach(t=>{ if(t[0]!=='usr') telas.add(t[0]); }); // "ver usuários" só entra se a função liberar
+    if(u&&u.funcao){ const {data:f,error:e2}=await _sb.from('funcoes_acesso').select('telas').eq('funcao',u.funcao).maybeSingle(); if(e2) throw e2; ((f&&f.telas)||[]).forEach(t=>telas.add(t)); }
     window._ACC={ok:true,admin:!!(u&&u.admin),gestor:!!(u&&u.admin)&&session.user.email==='jefferson@empresa.local',funcao:(u&&u.funcao)||'',nome:(u&&u.nome)||'',telas};
   }catch(e){ console.warn('[acesso]',e); }
 }
 function aplicarAcesso(){
   document.querySelectorAll('[data-tela]').forEach(b=>{ b.hidden=!temTela(b.dataset.tela); });
-  const cu=document.getElementById('card-usuarios'); if(cu) cu.hidden=!_ACC.gestor;
+  const cu=document.getElementById('card-usuarios'); if(cu) cu.hidden=!(_ACC.gestor||_ACC.telas.has('usr'));
   const nenhum=_ACC.ok&&!_ACC.admin&&![...document.querySelectorAll('.home-grid [data-tela]')].some(b=>!b.hidden);
   const m=document.getElementById('home-semacesso'); if(m) m.hidden=!nenhum;
 }
@@ -1065,7 +1065,7 @@ window._tabPermP=k=>k==='cal'?temTela('cal'):temTela('p');
 const USR={aba:'u',us:[],fn:[],msg:''};
 const _uNome=e=>String(e||'').replace(/@empresa\.local$/,'');
 async function abrirUsuarios(){
-  if(!_ACC.gestor){ _aviso('Somente o usuário Jefferson acessa essa tela.'); return; }
+  if(!(_ACC.gestor||(_ACC.ok&&_ACC.telas.has('usr')))){ _aviso('Você não tem acesso a essa tela.'); return; }
   let ov=document.getElementById('usr-ov');
   if(!ov){ ov=document.createElement('div'); ov.id='usr-ov'; ov.className='ped-ov'; ov.addEventListener('click',usrClick); ov.addEventListener('change',usrChange); document.body.appendChild(ov); }
   ov.hidden=false; USR.msg=''; ov.innerHTML='<div class="ped-box"><p style="color:var(--mu)">Carregando…</p></div>';
@@ -1104,8 +1104,13 @@ function usrDesenha(){
     ${_TELAS.map(t=>`<label class="usr-ck"><input type="checkbox" data-nft="${t[0]}"> ${t[1]}</label>`).join('')}
     <button type="button" class="bt" data-usr="fcriar">Criar função</button></div>`;
   }
-  ov.innerHTML=`<div class="ped-box"><div class="ped-hd"><div><h2>👥 Usuários e funções</h2><p>Cadastre usuários e escolha quais dashboards cada função enxerga</p></div><button type="button" class="bt" data-usr="fechar">Fechar ✕</button></div>
+  ov.innerHTML=`<div class="ped-box"><div class="ped-hd"><div><h2>👥 Usuários e funções</h2><p>${_ACC.gestor?'Cadastre usuários e escolha quais dashboards cada função enxerga':'Somente consulta — só o gestor altera usuários e acessos'}</p></div><button type="button" class="bt" data-usr="fechar">Fechar ✕</button></div>
   <div class="tabs" style="margin:.8rem 0 .2rem"><button type="button" data-usr="aba" data-a="u" aria-selected="${USR.aba==='u'}">Usuários</button><button type="button" data-usr="aba" data-a="f" aria-selected="${USR.aba==='f'}">Funções e acessos</button></div>${msg}${corpo}</div>`;
+  if(!_ACC.gestor){ // quem só pode ver: sem cadastro, edição, senha nem exclusão
+    ov.querySelectorAll('.usr-f').forEach(x=>{ const h=x.previousElementSibling; if(h&&h.tagName==='H3') h.remove(); x.remove(); });
+    ov.querySelectorAll('[data-usr=criar],[data-usr=salvar],[data-usr=senha],[data-usr=fsalvar],[data-usr=fcriar],[data-usr=fexcluir]').forEach(b=>b.remove());
+    ov.querySelectorAll('.ped-box input,.ped-box select').forEach(i=>{ i.disabled=true; });
+  }
 }
 async function usrClick(e){
   const b=e.target.closest('[data-usr]'); if(!b){ if(e.target.id==='usr-ov') e.target.hidden=true; return; }
