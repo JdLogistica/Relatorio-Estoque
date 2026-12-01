@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261201-1146">
+<meta name="version" content="20261201-1157">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -549,6 +549,13 @@ table th.r button,table th[style*="text-align:right"] button{justify-content:cen
 .g-kp .k.g-go{cursor:pointer;transition:transform .12s,box-shadow .12s}.g-kp .k.g-go:hover,.g-kp .k.g-go:focus-visible{transform:translateY(-2px);box-shadow:0 4px 14px rgba(0,0,0,.22);outline:none}.g-kp .k.g-go{position:relative}.g-kp .k.g-go>span{padding-right:.9rem}.g-kp .k.g-go::after{content:'›';position:absolute;top:.3rem;right:.6rem;font-size:1.05rem;line-height:1;font-weight:700;color:var(--yt)}
 .g-kp .k.neg{border-left-color:var(--bad)}.g-kp .k.est{border-left-color:var(--bl)}.g-kp .k.tm{border-left-color:var(--ok)}
 .g-ft{color:var(--mu);font-size:.75rem;padding:.4rem 0 1rem;line-height:1.6}
+
+/* ── tema claro: cabeçalho preto (com a logo do tema escuro) e cabeçalhos de tabela reforçados ── */
+[data-t=light] .hd{--hd:#000;--bg:#0a0a0a;--sf:#151515;--s2:#1f1f1f;--ln:#2c2c2c;--bd:#2c2c2c;--tx:#f4f3ee;--mu:#a09f98;--y:#FFC500;--yt:#FFC500;--yl:#FFC500;--bl:#5aa9ff;--bad:#ff6b5e;--ok:#46c28b;--bg2:#1b1b1b;--s1:#151515;color:var(--tx);color-scheme:dark}
+[data-t=light] .hd .ld{display:block!important}[data-t=light] .hd .ll{display:none!important}
+[data-t=light] table:not(.hd-tb):not(.wms-map):not(.imp-ult) thead th,[data-t=light] table.pft th{background:#1f1f1f;color:#fff;font-weight:800;border-bottom:3px solid var(--y);letter-spacing:.01em}
+[data-t=light] table:not(.hd-tb):not(.wms-map):not(.imp-ult) thead th button,[data-t=light] table:not(.hd-tb):not(.wms-map) thead th *{color:#fff}
+[data-t=light] table:not(.hd-tb):not(.wms-map):not(.imp-ult) thead th small{color:#d6d4cc;font-weight:600}
 </style>
 <script>
 // ── Versão do painel: mostra no rodapé e avisa quando há versão nova publicada (cada navegador guarda a página em cache) ──
