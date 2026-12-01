@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261201-1253">
+<meta name="version" content="20261201-1433">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1048,7 +1048,9 @@ async function carregarErica(){
 // Cada usuário tem uma função (usuarios_auth.funcao) e cada função libera dashboards (funcoes_acesso.telas):
 // g = Visão gerencial · e = Estoque · p = Pedidos · cal = Calendário de férias. Administradores veem tudo.
 const _TELAS=[['g','📊 Visão gerencial'],['e','📦 Estoque'],['p','📋 Pedidos'],['cal','📅 Calendário'],['usr','👥 Ver usuários (só consulta)']];
-window._ACC={ok:false,admin:false,gestor:false,funcao:'',nome:'',telas:new Set()};
+window._ACC={ok:false,admin:false,gestor:false,funcao:'',nome:'',telas:new Set(),nivel:'ver'};
+// Nível da função: ver (só consulta) · editar (lança/altera/exclui registros) · importar (também envia planilhas). Administrador sempre importa.
+const _NIVEIS=[['ver','👁 Só ver'],['editar','✏️ Ver e editar'],['importar','⬆️ Ver, editar e importar']];
 const temTela=t=>!_ACC.ok||_ACC.telas.has(t);
 const _secOk=s=>s==='p'?(temTela('p')||temTela('cal')):temTela(s);
 function _aviso(msg){ let d=document.getElementById('aviso-acc'); if(!d){ d=document.createElement('div'); d.id='aviso-acc'; d.setAttribute('role','status'); d.style.cssText='position:fixed;left:50%;bottom:1.5rem;transform:translateX(-50%);z-index:400;background:var(--s2,#222);color:var(--tx);border:1px solid var(--ln);border-left:4px solid var(--y);padding:.6rem 1rem;border-radius:8px;box-shadow:0 8px 30px rgba(0,0,0,.5);font-size:.88rem;max-width:90vw'; document.body.appendChild(d); }
@@ -1057,10 +1059,11 @@ async function carregarAcesso(){
   try{
     const {data:{session}}=await _sb.auth.getSession(); if(!session) return;
     const {data:u,error}=await _sb.from('usuarios_auth').select('admin,funcao,nome').eq('email',session.user.email).maybeSingle(); if(error) throw error;
-    let telas=new Set();
+    let telas=new Set(), nivel='ver';
     if(u&&u.admin) _TELAS.forEach(t=>{ if(t[0]!=='usr') telas.add(t[0]); }); // "ver usuários" só entra se a função liberar
-    if(u&&u.funcao){ const {data:f,error:e2}=await _sb.from('funcoes_acesso').select('telas').eq('funcao',u.funcao).maybeSingle(); if(e2) throw e2; ((f&&f.telas)||[]).forEach(t=>telas.add(t)); }
-    window._ACC={ok:true,admin:!!(u&&u.admin),gestor:!!(u&&u.admin)&&session.user.email==='jefferson@empresa.local',funcao:(u&&u.funcao)||'',nome:(u&&u.nome)||'',telas};
+    if(u&&u.funcao){ const {data:f,error:e2}=await _sb.from('funcoes_acesso').select('telas,nivel').eq('funcao',u.funcao).maybeSingle(); if(e2) throw e2; ((f&&f.telas)||[]).forEach(t=>telas.add(t)); if(f&&f.nivel) nivel=f.nivel; }
+    if(u&&u.admin) nivel='importar';
+    window._ACC={ok:true,admin:!!(u&&u.admin),gestor:!!(u&&u.admin)&&session.user.email==='jefferson@empresa.local',funcao:(u&&u.funcao)||'',nome:(u&&u.nome)||'',telas,nivel};
   }catch(e){ console.warn('[acesso]',e); }
 }
 function aplicarAcesso(){
@@ -1082,7 +1085,7 @@ async function abrirUsuarios(){
   await usrCarregar(); usrDesenha();
 }
 async function usrCarregar(){
-  const [a,b]=await Promise.all([_sb.rpc('admin_listar_usuarios'),_sb.from('funcoes_acesso').select('funcao,telas').order('funcao')]);
+  const [a,b]=await Promise.all([_sb.rpc('admin_listar_usuarios'),_sb.from('funcoes_acesso').select('funcao,telas,nivel').order('funcao')]);
   if(a.error||b.error){ USR.msg='Erro ao carregar: '+_escP((a.error||b.error).message); return; }
   USR.us=a.data||[]; USR.fn=b.data||[];
 }
@@ -1103,15 +1106,16 @@ function usrDesenha(){
     <h3 class="ped-h3">Usuários (${USR.us.length})</h3>
     <div class="tw"><table class="ped-tb"><thead><tr><th>Usuário</th><th>Nome</th><th>Função</th><th>Admin</th><th>Ativo</th><th>Último acesso</th><th></th></tr></thead><tbody>`+
     USR.us.map((u,i)=>`<tr data-i="${i}"><td><b>${_escP(_uNome(u.email))}</b></td><td><input data-c="n" value="${_escP(u.nome||'')}"></td><td><select data-c="f">${fnOpts(u.funcao,'— sem função —')}</select></td><td class="c"><input type="checkbox" data-c="a"${u.admin?' checked':''}></td><td class="c"><input type="checkbox" data-c="t"${u.ativo?' checked':''}></td><td>${dt(u.ultimo_login)}</td><td style="white-space:nowrap"><button type="button" class="bt" data-usr="salvar" data-i="${i}">Salvar</button> <button type="button" class="bt" data-usr="senha" data-i="${i}">Nova senha</button></td></tr>`).join('')+`</tbody></table></div>
-    <p style="color:var(--mu);font-size:.8rem;margin-top:.5rem">Administradores sempre enxergam todos os dashboards e podem cadastrar usuários. Para os demais, valem os dashboards liberados na função.</p>`;
+    <p style="color:var(--mu);font-size:.8rem;margin-top:.5rem">Administradores sempre enxergam tudo, editam e importam. Para os demais valem os dashboards e o nível da função: <b>Só ver</b> consulta; <b>Ver e editar</b> também lança/altera/exclui (erros de separação, calendário, ações do estoque negativo); <b>Ver, editar e importar</b> também envia planilhas.</p>`;
   }else{
     const uso=f=>USR.us.filter(u=>u.funcao===f).length;
     corpo=`<h3 class="ped-h3">Dashboards liberados por função</h3>
-    <div class="tw"><table class="ped-tb"><thead><tr><th>Função</th>${_TELAS.map(t=>`<th class="c">${t[1]}</th>`).join('')}<th>Usuários</th><th></th></tr></thead><tbody>`+
-    USR.fn.map(f=>`<tr data-fn="${_escP(f.funcao)}"><td><b>${_escP(f.funcao)}</b></td>${_TELAS.map(t=>`<td class="c"><input type="checkbox" data-t="${t[0]}"${(f.telas||[]).includes(t[0])?' checked':''}></td>`).join('')}<td>${uso(f.funcao)}</td><td style="white-space:nowrap"><button type="button" class="bt" data-usr="fsalvar" data-fn="${_escP(f.funcao)}">Salvar</button> ${f.funcao==='Administrador'?'':`<button type="button" class="bt" data-usr="fexcluir" data-fn="${_escP(f.funcao)}">Excluir</button>`}</td></tr>`).join('')+`</tbody></table></div>
+    <div class="tw"><table class="ped-tb"><thead><tr><th>Função</th>${_TELAS.map(t=>`<th class="c">${t[1]}</th>`).join('')}<th>Nível de acesso</th><th>Usuários</th><th></th></tr></thead><tbody>`+
+    USR.fn.map(f=>`<tr data-fn="${_escP(f.funcao)}"><td><b>${_escP(f.funcao)}</b></td>${_TELAS.map(t=>`<td class="c"><input type="checkbox" data-t="${t[0]}"${(f.telas||[]).includes(t[0])?' checked':''}></td>`).join('')}<td><select data-nivel>${_NIVEIS.map(n=>`<option value="${n[0]}"${(f.nivel||'ver')===n[0]?' selected':''}>${n[1]}</option>`).join('')}</select></td><td>${uso(f.funcao)}</td><td style="white-space:nowrap"><button type="button" class="bt" data-usr="fsalvar" data-fn="${_escP(f.funcao)}">Salvar</button> ${f.funcao==='Administrador'?'':`<button type="button" class="bt" data-usr="fexcluir" data-fn="${_escP(f.funcao)}">Excluir</button>`}</td></tr>`).join('')+`</tbody></table></div>
     <h3 class="ped-h3">Nova função</h3>
     <div class="usr-f"><label>Nome da função<input id="nf-n" autocomplete="off" placeholder="ex.: Expedição" maxlength="40"></label>
     ${_TELAS.map(t=>`<label class="usr-ck"><input type="checkbox" data-nft="${t[0]}"> ${t[1]}</label>`).join('')}
+    <label>Nível de acesso<select id="nf-v">${_NIVEIS.map(n=>`<option value="${n[0]}">${n[1]}</option>`).join('')}</select></label>
     <button type="button" class="bt" data-usr="fcriar">Criar função</button></div>`;
   }
   ov.innerHTML=`<div class="ped-box"><div class="ped-hd"><div><h2>👥 Usuários e funções</h2><p>${_ACC.gestor?'Cadastre usuários e escolha quais dashboards cada função enxerga':'Somente consulta — só o gestor altera usuários e acessos'}</p></div><button type="button" class="bt" data-usr="fechar">Fechar ✕</button></div>
@@ -1142,10 +1146,10 @@ async function usrClick(e){
       const {error}=await _sb.rpc('admin_redefinir_senha',{p_email:u.email,p_senha:s});
       if(error) throw error; await fim(true,'Senha de '+_uNome(u.email)+' alterada; ele precisará entrar de novo.');
     }else if(k==='fsalvar'||k==='fcriar'){
-      let nome,telas;
-      if(k==='fsalvar'){ const tr=b.closest('tr'); nome=b.dataset.fn; telas=[...tr.querySelectorAll('[data-t]:checked')].map(c=>c.dataset.t); }
-      else{ nome=$v('#nf-n').value.trim(); telas=[...ov.querySelectorAll('[data-nft]:checked')].map(c=>c.dataset.nft); if(!nome) throw new Error('Informe o nome da função.'); }
-      const {error}=await _sb.from('funcoes_acesso').upsert({funcao:nome,telas},{onConflict:'funcao'});
+      let nome,telas,nivel;
+      if(k==='fsalvar'){ const tr=b.closest('tr'); nome=b.dataset.fn; telas=[...tr.querySelectorAll('[data-t]:checked')].map(c=>c.dataset.t); nivel=tr.querySelector('[data-nivel]').value; }
+      else{ nome=$v('#nf-n').value.trim(); telas=[...ov.querySelectorAll('[data-nft]:checked')].map(c=>c.dataset.nft); nivel=$v('#nf-v').value; if(!nome) throw new Error('Informe o nome da função.'); }
+      const {error}=await _sb.from('funcoes_acesso').upsert({funcao:nome,telas,nivel},{onConflict:'funcao'});
       if(error) throw error; await fim(true,k==='fcriar'?'Função criada.':'Acessos da função "'+nome+'" salvos.');
     }else if(k==='fexcluir'){
       const n=b.dataset.fn, uso=USR.us.filter(u=>u.funcao===n).length;
@@ -1383,7 +1387,7 @@ async function prepararEstoqueE(D){
     try{ const NG=await carregarEstoqueNeg();
       try{ await carregarCompras(); window._comprasErro=false; }catch(e1){ console.warn('[compras]',e1); window._COMPRAS=[]; window._comprasErro=true; }
       D.neg=NG.map(r=>{ const w=wmsDe(r.loja,r.cod,r.saldo); return {cp:compraDe(r.loja,r.cod_produto||r.cod,Math.abs(Number(r.saldo)||0)),c:r.cod_produto||r.cod,r:r.cod,lj:r.loja,d:r.descricao||'',m:r.marca||'',l:r.locacao||'',s:Number(r.saldo)||0,cu:Number(r.custo)||0,uc:Number(r.ult_custo)||0,w:Number(r.peso)||0,cv:r.conversao||'',fb:r.num_fabrica||'',im:r.importado_em,em:r.emitido_em,wq:w.tem?w.q:null,wp:w.pos||'',cw:w.cw||'',pa:(window._NEGPED||[]).filter(p=>p.loja===r.loja&&p.cod===r.cod),ac:r.acao||'',ac_em:r.acao_em||null,ac_por:r.acao_por||''}; });
-      try{ window._negAdmin=await checkAdmin(); }catch(e){ window._negAdmin=false; }
+      try{ window._negAdmin=await checkEdit(); }catch(e){ window._negAdmin=false; }
     }catch(e){ console.warn('[estoque negativo]',e); D.neg=[]; }
     D._estoqueOk = true;
   }catch(e){
@@ -1999,6 +2003,10 @@ async function checkAdmin(){
   return _isAdmin;
 }
 
+// Permissões por nível (o banco também confere via RLS: pode_editar() / pode_importar())
+async function checkEdit(){ if(_ACC.ok) return _ACC.nivel==='editar'||_ACC.nivel==='importar'; return checkAdmin(); }
+async function checkImport(){ if(_ACC.ok) return _ACC.nivel==='importar'; return checkAdmin(); }
+
 // ── Última atualização de cada importação (tabela import_log) ──
 const IMP_FONTES=[['pedidos','Pedidos',1],['itens','Itens dos pedidos',1],['estoque','Estoque ERP',1],['neg','Estoque negativo',1],['compras','Compras (pedidos de compra)',1],['ewms','Estoque WMS',1],['pwms','Posições WMS · Estoque Posição',1],['pwms_mapa','Posições WMS · Mapeamento',1],['pwms_cad','Posições WMS · Cadastro de posições',1],['prodwms','Produtividade WMS',0],['erica','Relatório ERICA',0]];
 const IMP_CARDS={'lbl-lt':['pedidos','LT'],'lbl-ll':['pedidos','LL'],'lbl-itens-lt':['itens','LT'],'lbl-itens-ll':['itens','LL'],'lbl-estoque-lt':['estoque','LT'],'lbl-estoque-ll':['estoque','LL'],'lbl-neg-lt':['neg','LT'],'lbl-neg-ll':['neg','LL'],'lbl-compras-lt':['compras','LT'],'lbl-compras-ll':['compras','LL'],'lbl-ewms-lt':['ewms','LT'],'lbl-ewms-ll':['ewms','LL'],'lbl-erica':['erica',''],'lbl-prodwms-pasta':['prodwms',''],'lbl-prodwms-arqs':['prodwms',''],'lbl-pwms':['pwms','*'],'lbl-pwms-arq':['pwms','*']};
@@ -2042,7 +2050,7 @@ function desenharCarimbosImport(){
 async function renderImportArea(){
   const area = document.getElementById('imp-upload-area');
   if(!area) return;
-  const admin = await checkAdmin();
+  const admin = await checkImport();
   if(admin){
     area.innerHTML = `
       <div class="imp-cards">
@@ -2064,7 +2072,7 @@ async function renderImportArea(){
         </label>
       </div>`;
   } else {
-    area.innerHTML = `<p class="imp-no-admin">🔒 Apenas administradores podem importar planilhas.</p>`;
+    area.innerHTML = `<p class="imp-no-admin">🔒 Seu nível de acesso não permite importar planilhas.</p>`;
   }
   // Mostra/oculta cards de estoque, itens e erica conforme admin
   ['imp-itens-upload-area','imp-estoque-upload-area','imp-neg-upload-area','imp-compras-upload-area','imp-erica-upload-area'].forEach(id=>{
@@ -2100,10 +2108,10 @@ async function importarArquivo(input, lojaHint){
   const st    = document.getElementById('imp-status');
 
   // Verifica admin (dupla checagem server-side via RLS)
-  const admin = await checkAdmin();
+  const admin = await checkImport();
   if(!admin){
     st.style.display=''; st.className='imp-status err';
-    st.textContent='❌ Apenas administradores podem importar planilhas.';
+    st.textContent='❌ Seu nível de acesso não permite importar planilhas.';
     input.value=''; return;
   }
 
@@ -2254,10 +2262,10 @@ async function importarItens(input, lojaHint){
   const file=input.files[0]; if(!file) return;
   const loja=detectarLoja(file.name)||lojaHint;
   if(!loja){ alert('Nao foi possivel identificar a filial. O nome deve conter "LT" ou "LL".'); input.value=''; return; }
-  const admin=await checkAdmin();
+  const admin=await checkImport();
   if(!admin){
     const st=document.getElementById('imp-itens-status');
-    if(st){st.style.display='';st.className='imp-status err';st.textContent='Apenas administradores podem importar dados.';}
+    if(st){st.style.display='';st.className='imp-status err';st.textContent='Seu nível de acesso não permite importar dados.';}
     return;
   }
   const lbl=document.getElementById('lbl-itens-'+loja.toLowerCase());
@@ -2418,7 +2426,7 @@ async function importarErica(input){
     // Grava no banco protegido (só administradores) para valer também nos próximos acessos
     if(st) st.textContent='📤 Salvando no banco…';
     const {error:eSave}=await _sb.from('relatorio_erica').upsert({id:'atual',dados:{inv,sp:[],dv,sl:[],meta:newData.meta},updated_at:new Date().toISOString()});
-    if(eSave) throw new Error(eSave.code==='42501'||/policy|permission/i.test(eSave.message)?'Apenas administradores podem importar o Relatório Erica.':'Supabase: '+eSave.message);
+    if(eSave) throw new Error(eSave.code==='42501'||/policy|permission/i.test(eSave.message)?'Seu nível de acesso não permite importar o Relatório Erica.':'Supabase: '+eSave.message);
     _ERICA_DATA={inv,sp:[],sp_all:[],dv,sl:[],meta:newData.meta};
     // Atualiza os dados globais em memória e reinicia bootE
     _dE = newData; window._dE = newData;
@@ -4585,11 +4593,11 @@ async function importarProdutividadeWms(input){
     W.forEach(w=>{ const v=m.get(w.pedido_wms); w.pedido_id=v?v[0]:null; w.vinc_dif_min=v?v[1]:null; });
     msg('🧹 Substituindo a produtividade WMS anterior...');
     const {error:de}=await _sb.from('wms_tempos').delete().gt('id',0);
-    if(de) throw new Error(de.code==='42501'||/permission|policy/i.test(de.message)?'Apenas administradores podem importar a produtividade WMS.':'Supabase: '+de.message);
+    if(de) throw new Error(de.code==='42501'||/permission|policy/i.test(de.message)?'Seu nível de acesso não permite importar a produtividade WMS.':'Supabase: '+de.message);
     const B=500;
     for(let i=0;i<W.length;i+=B){ msg(`📤 Enviando ${Math.min(i+B,W.length)} de ${W.length} linhas...`);
       const {error}=await _sb.from('wms_tempos').insert(W.slice(i,i+B));
-      if(error) throw new Error(error.code==='42501'?'Apenas administradores podem importar a produtividade WMS.':'Supabase: '+error.message); }
+      if(error) throw new Error(error.code==='42501'?'Seu nível de acesso não permite importar a produtividade WMS.':'Supabase: '+error.message); }
     // recarrega WMS + pedidos (o fim da separação da LL vem do WMS) e os painéis
     window._WMS=null; _wmsLoad=null;
     msg('🔄 Atualizando os painéis...');
@@ -4808,7 +4816,7 @@ async function importarPosicoesWms(input){
     for(const t of ['cad','est','map']){ if(!lidos[t]) continue;
       const rows=lidos[t].rows.map(r=>({...r,loja}));
       msg(`📤 ${NOME[t]}: substituindo a carga anterior da ${loja}…`);
-      const {error:eDel}=await _sb.from(TAB[t]).delete().eq('loja',loja); if(eDel) throw new Error((eDel.code==='42501'||/policy|permission/i.test(eDel.message)?'Apenas administradores podem importar. ':'')+NOME[t]+': '+eDel.message);
+      const {error:eDel}=await _sb.from(TAB[t]).delete().eq('loja',loja); if(eDel) throw new Error((eDel.code==='42501'||/policy|permission/i.test(eDel.message)?'Seu nível de acesso não permite importar. ':'')+NOME[t]+': '+eDel.message);
       for(let i=0;i<rows.length;i+=1000){ msg(`📤 ${NOME[t]}: ${Math.min(i+1000,rows.length).toLocaleString('pt-BR')} de ${rows.length.toLocaleString('pt-BR')} linhas…`);
         const {error}=await _sb.from(TAB[t]).insert(rows.slice(i,i+1000)); if(error) throw new Error(NOME[t]+': '+error.message); }
       res.push(`${NOME[t]}: <b>${rows.length.toLocaleString('pt-BR')}</b> linhas`);
@@ -4921,12 +4929,12 @@ async function importarEstoqueWms(input, loja){
     if(map.cod_produto==null) throw new Error('Não encontrei a coluna de código do produto. Colunas do arquivo: '+headers.join(' | '));
     msg(`🧹 Substituindo o Estoque WMS da ${loja}...`);
     const {error:de}=await _sb.from('estoque_wms').delete().eq('loja',loja);
-    if(de) throw new Error(de.message.includes('permission')||de.code==='42501'?'Apenas administradores podem importar o Estoque WMS.':'Supabase: '+de.message);
+    if(de) throw new Error(de.message.includes('permission')||de.code==='42501'?'Seu nível de acesso não permite importar o Estoque WMS.':'Supabase: '+de.message);
     const B=500, now=new Date().toISOString();
     for(let i=0;i<rows.length;i+=B){
       msg(`📤 Enviando ${Math.min(i+B,rows.length)} de ${rows.length} linhas (${loja})...`);
       const {error}=await _sb.from('estoque_wms').insert(rows.slice(i,i+B).map(r=>({...r,loja,arquivo:file.name,importado_em:now})));
-      if(error) throw new Error(error.code==='42501'?'Apenas administradores podem importar o Estoque WMS.':'Supabase: '+error.message);
+      if(error) throw new Error(error.code==='42501'?'Seu nível de acesso não permite importar o Estoque WMS.':'Supabase: '+error.message);
     }
     window._EWMS=null; _ewmsLoad=null;
     if(lbl) lbl.className='imp-card done';
@@ -4996,7 +5004,7 @@ async function importarEstoque(input, loja){
     // remove da filial o que não veio nesta planilha (saldo zerado no ERP)
     if(st) st.textContent=`🧹 Removendo itens da ${loja} que não estão mais na planilha...`;
     const {error:eDel,count:removidos}=await _sb.from('estoque').delete({count:'exact'}).eq('loja',loja).or(`lote_import.is.null,lote_import.neq.${lote}`);
-    if(eDel) throw new Error((eDel.code==='42501'||/policy|permission/i.test(eDel.message)?'Apenas administradores podem substituir o estoque. ':'Supabase: ')+eDel.message);
+    if(eDel) throw new Error((eDel.code==='42501'||/policy|permission/i.test(eDel.message)?'Seu nível de acesso não permite substituir o estoque. ':'Supabase: ')+eDel.message);
     window._remEst=removidos||0;
     _estoque=null; // invalida cache
     reiniciarEstoqueE();
@@ -5060,11 +5068,11 @@ async function importarEstoqueNeg(input, loja){
     msg(`📤 Enviando ${dados.length} item(ns) negativo(s) (${loja})...`);
     for(let i=0;i<dados.length;i+=500){
       const {error}=await _sb.from('estoque_negativo').upsert(dados.slice(i,i+500),{onConflict:'loja,cod'});
-      if(error) throw new Error(error.code==='42501'?'Apenas administradores podem importar o estoque negativo.':'Supabase: '+error.message);
+      if(error) throw new Error(error.code==='42501'?'Seu nível de acesso não permite importar o estoque negativo.':'Supabase: '+error.message);
     }
     msg(`🧹 Removendo itens da ${loja} que não estão mais negativos...`);
     const {error:eDel,count:removidos}=await _sb.from('estoque_negativo').delete({count:'exact'}).eq('loja',loja).or(`lote_import.is.null,lote_import.neq.${lote}`);
-    if(eDel) throw new Error((eDel.code==='42501'?'Apenas administradores podem importar o estoque negativo. ':'Supabase: ')+eDel.message);
+    if(eDel) throw new Error((eDel.code==='42501'?'Seu nível de acesso não permite importar o estoque negativo. ':'Supabase: ')+eDel.message);
     window._NEG=null; window._negLoad=null;
     reiniciarEstoqueE();
     if(lbl) lbl.className='imp-card done';
@@ -5129,11 +5137,11 @@ async function importarCompras(input, loja){
     msg(`📤 Enviando ${dados.length} linha(s) de compra (${loja})...`);
     for(let i=0;i<dados.length;i+=500){
       const {error}=await _sb.from('compras').insert(dados.slice(i,i+500));
-      if(error) throw new Error(error.code==='42501'||/policy|permission/i.test(error.message)?'Apenas administradores podem importar as compras.':'Supabase: '+error.message);
+      if(error) throw new Error(error.code==='42501'||/policy|permission/i.test(error.message)?'Seu nível de acesso não permite importar as compras.':'Supabase: '+error.message);
     }
     msg(`🧹 Removendo a carga anterior da ${loja}...`);
     const {error:eDel,count:removidos}=await _sb.from('compras').delete({count:'exact'}).eq('loja',loja).or(`lote_import.is.null,lote_import.neq.${lote}`);
-    if(eDel) throw new Error((eDel.code==='42501'?'Apenas administradores podem importar as compras. ':'Supabase: ')+eDel.message);
+    if(eDel) throw new Error((eDel.code==='42501'?'Seu nível de acesso não permite importar as compras. ':'Supabase: ')+eDel.message);
     window._COMPRAS=null; window._comprasLoad=null;
     reiniciarEstoqueE();
     if(lbl) lbl.className='imp-card done';
@@ -6770,7 +6778,7 @@ async function esQuem(){
   if(ES.email) return;
   try{ const s=(await _sb.auth.getSession()).data.session; ES.email=(s&&s.user&&s.user.email)||''; }catch(e){}
   try{ const {data}=await _sb.from('usuarios_auth').select('nome').eq('email',ES.email).maybeSingle(); ES.nome=(data&&data.nome)||''; }catch(e){}
-  try{ ES.admin=await checkAdmin(); }catch(e){ ES.admin=false; }
+  try{ ES.admin=await checkEdit(); }catch(e){ ES.admin=false; }
 }
 // nomes de separadores / conferentes já conhecidos (pedidos do ERP, WMS e registros anteriores) por filial
 async function esPessoas(){
@@ -6862,7 +6870,8 @@ function esGrp(R,fn,val){ const m=new Map(); R.forEach(r=>{ const k=fn(r)||'(nã
 function esDesenha(){
   esCss();
   const cg=document.getElementById('cg'); if(!cg) return;
-  const seg=`<div class="es-seg" role="group" aria-label="Erros de separação">${[['reg','➕ Registrar erro'],['dash','📊 Dashboard gerencial'],['lista','📋 Registros']].map(([k,l])=>`<button type="button" data-es-v="${k}" aria-pressed="${ES.vista===k}">${l}</button>`).join('')}</div>`;
+  if(ES.admin===false&&ES.vista==='reg') ES.vista='dash'; // quem só vê não registra erros
+  const seg=`<div class="es-seg" role="group" aria-label="Erros de separação">${[['reg','➕ Registrar erro'],['dash','📊 Dashboard gerencial'],['lista','📋 Registros']].filter(x=>x[0]!=='reg'||ES.admin!==false).map(([k,l])=>`<button type="button" data-es-v="${k}" aria-pressed="${ES.vista===k}">${l}</button>`).join('')}</div>`;
   cg.innerHTML=seg+`<div id="es-corpo" class="es-corpo" style="grid-column:1/-1"></div>`;
   if(ES.vista==='reg') esDesenhaReg(); else esDesenhaDados();
 }
@@ -6993,7 +7002,7 @@ document.addEventListener('change',e=>{ if(cur==='erros'&&e.target.id==='es-tipo
 document.addEventListener('keydown',e=>{ if(cur==='erros'&&e.key==='Enter'&&e.target.id==='es-ped'){ e.preventDefault(); esBuscarPedido(); } });
 async function renderErros(){
   esDesenha();
-  await esQuem();
+  await esQuem(); esDesenha();
   try{ await esCarregar(); }catch(e){ console.warn('[erros_separacao]',e); }
   if(cur!=='erros') return;
   if(ES.vista==='reg') esDesenhaReg(); else esDesenhaDados();
@@ -7029,7 +7038,7 @@ async function calCarregar(){
   for(;;){ const {data,error}=await _sb.from('ausencias').select('id,funcionario_id,data,tipo,observacao,hora_entrada').gte('data',y+'-01-01').lte('data',y+'-12-31').order('data').range(from,from+999); if(error) throw error; all=all.concat(data||[]); if(!data||data.length<1000) break; from+=1000; }
   CAL.aus=all; CAL.erro='';
 }
-async function calQuem(){ try{ CAL.admin=await checkAdmin(); }catch(e){ CAL.admin=false; } try{ const s=(await _sb.auth.getSession()).data.session; CAL.email=(s&&s.user&&s.user.email)||''; }catch(e){} }
+async function calQuem(){ try{ CAL.admin=await checkEdit(); }catch(e){ CAL.admin=false; } try{ const s=(await _sb.auth.getSession()).data.session; CAL.email=(s&&s.user&&s.user.email)||''; }catch(e){} }
 const calFuncFiltrados=()=>CAL.func.filter(f=>(CAL.verInativos||f.ativo)&&(!CAL.F.loja||f.loja===CAL.F.loja)&&(!CAL.F.funcao||f.funcao===CAL.F.funcao));
 // funcionários cujas marcações aparecem no calendário: os marcados na lista ou, se nenhum, todos os filtrados
 const calVisiveis=()=>{ const L=calFuncFiltrados(); const P=L.filter(f=>CAL.pick.has(f.id)); return P.length?P:L; };
