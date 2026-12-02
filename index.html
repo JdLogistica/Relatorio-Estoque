@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261201-1433">
+<meta name="version" content="20261202-1725">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -155,6 +155,8 @@ main{padding-top:1rem;padding-bottom:2rem;display:grid;gap:1rem}
 .hm i{font-style:normal;color:var(--mu);font-size:.72rem;text-align:center;font-weight:600}
 .hc{height:1.9rem;border:0;border-radius:4px;background:var(--s2);background:color-mix(in srgb,var(--y) calc(var(--a)*100%),var(--s2));color:#0a0a0a;font-size:.7rem;font-weight:700}
 .hc.lo{color:var(--tx)}.hc.z{background:var(--s2)}.hc.on{outline:2px solid var(--tx);outline-offset:1px}
+.hce{height:1.9rem;border:0;border-radius:4px;background:var(--s2);background:color-mix(in srgb,var(--y) calc(var(--a)*100%),var(--s2));color:#0a0a0a;font-size:.7rem;font-weight:700;cursor:pointer}
+.hce.lo{color:var(--tx)}.hce.z{background:var(--s2)}.hce.on{outline:2px solid var(--tx);outline-offset:1px}
 .ck{list-style:none;margin:0;padding:0;display:grid}
 .ck li{display:grid;grid-template-columns:1.8rem 1fr auto auto;gap:.8rem;align-items:center;padding:.55rem 0;border-top:1px solid var(--ln)}
 .ck li:first-child{border-top:0}.ck .n{color:var(--mu);font-weight:700}.ck .v{font-weight:800;font-variant-numeric:tabular-nums}.ck .no{color:var(--mu)}
@@ -3490,6 +3492,28 @@ function go(tab){
 // ═══════════════════════════════════════════════════════
 const EF={rua:'',prat:'',fx:'',giro:'',sel:''};
 const END_FX=[['1','1 item',1,1],['2-5','2 a 5',2,5],['6-10','6 a 10',6,10],['11-20','11 a 20',11,20],['21-40','21 a 40',21,40],['41+','41 ou mais',41,1e9]];
+// ── Locação do ERP → rua · nível · apto (regra: nº antes da letra = rua · letra = nível · nº depois da letra = apto) ──
+// Prefixos (P, LT, LD…) ficam junto da rua (ex.: P8); a letra solta entre o nº e o hífen (LT1R-G2) vira "prédio/área".
+const _LOCE=new Map();
+function locERP(l){
+ const raw=String(l==null?'':l).trim(); if(_LOCE.has(raw)) return _LOCE.get(raw);
+ let s=raw.toUpperCase().replace(/^\.+/,'').replace(/\s+/g,'').replace(/-{2,}/g,'-').replace(/=/g,'-');
+ let m, o={ok:true,ar:'',rua:'',pr:'',ni:'',ap:'',cp:''};
+ if(!s) o={ok:false,ar:'',rua:'',pr:'',ni:'',ap:'',cp:''};
+ else if(m=s.match(/^(\d+)-([A-ZÇ]+)(\d*)(.*)$/)){ o.rua=m[1]; o.ni=m[2]; o.ap=m[3]; o.cp=m[4]; }                       // 7-C2 · 21-G · 12-FG1
+ else if(m=s.match(/^(\d+)-(\d+)(.*)$/)){ o.rua=m[1]; o.ap=m[2]; o.cp=m[3]; }                                             // 10-03 (sem nível)
+ else if(m=s.match(/^([A-Z]{1,4})(\d+)([A-Z]?)-([A-ZÇ]+)(\d*)(.*)$/)){ o.ar=m[1]; o.rua=m[2]; o.pr=m[3]; o.ni=m[4]; o.ap=m[5]; o.cp=m[6]; } // P8-A4 · LT1R-G2
+ else if(m=s.match(/^([A-Z]{1,4})(\d+)([A-Z]?)-(\d+)(.*)$/)){ o.ar=m[1]; o.rua=m[2]; o.pr=m[3]; o.ap=m[4]; o.cp=m[5]; }  // P8-27 (sem nível)
+ else if(m=s.match(/^(\d+)([A-Z]+)(\d*)-([A-ZÇ]*)(\d*)(.*)$/)){ o.rua=m[1]; o.pr=m[2]+(m[3]||''); o.ni=m[4]; o.ap=m[5]; o.cp=m[6]; } // 16B-G1 · 5S-2
+ else if(m=s.match(/^(\d+)([A-Z]+)(\d*)$/)){ o.rua=m[1]; o.ni=m[2]; o.ap=m[3]; }                                           // 8E2
+ else if(m=s.match(/^([A-Z]{1,4})-([A-Z]?)(\d+)([A-Z]?)(.*)$/)){ o.ar=m[1]; o.ni=m[2]; o.ap=m[3]; o.cp=m[4]+m[5]; }       // LD-01 · C-12 · LD-P08
+ else if(m=s.match(/^([A-Z]{1,4})(\d+)$/)){ o.ar=m[1]; o.rua=m[2]; }                                                      // LT11
+ else if(m=s.match(/^(\d+)$/)){ o.rua=m[1]; }                                                                              // 18
+ else o.ok=false;
+ if(o.ok){ o.ap=o.ap.replace(/^0+(?=\d)/,''); o.ruaK=(o.ar||'')+(o.rua||'')||'—'; o.prK=o.pr||'—'; o.ni=o.ni||'—'; o.ap=o.ap||'—'; if(!o.rua&&o.ar) o.ruaK=o.ar; }
+ else{ o.ruaK='Sem padrão'; o.prK='—'; o.ni='—'; o.ap='—'; }
+ _LOCE.set(raw,o); return o;
+}
 function parseLoc(l){
  let s=String(l||'').trim().toUpperCase().replace(/^\.+/,''),pre='';
  const mp=s.match(/^(LL|LT)-(.*)$/); if(mp){pre=mp[1];s=mp[2]}
@@ -3557,6 +3581,76 @@ function bootNeg(){
 }
 document.addEventListener('change',e=>{const el=e.target.closest('.negsel');if(el){NF[el.dataset.k]=el.value;renderGeral()}});
 document.addEventListener('click',e=>{if(e.target.closest('#neg-clr')){NF.cu=NF.wm=NF.pa=NF.ac=NF.cp='';renderGeral()}});
+// ── Endereços: estrutura rua · prédio · nível · apto (posições do WMS e locação do ERP) — modelo da aba Inventário ──
+const EM={fonte:'',lj:'',ru:'',pr:'',ni:'',ap:'',eixo:'',m:'end',pg:0};
+let _emC=null;
+function emDados(todos){
+ const P=window._PWMS, k0=(P?1:0)+'|'+GF.lj+'|'+todos.length;
+ if(_emC&&_emC.P===P&&_emC.todos===todos&&_emC.k===k0) return _emC.L;
+ const L=[], v=x=>x==null||x===''?'—':String(x);
+ if(P){ const est=new Map(); P.est.forEach(r=>{ const k=r.loja+'|'+r.pos_id; const o=est.get(k)||{q:0,it:0}; o.q+=Number(r.qtde)||0; o.it++; est.set(k,o); });
+  P.cad.forEach(c=>{ if(GF.lj&&c.loja!==GF.lj) return; const e=est.get(c.loja+'|'+c.pos_id);
+   L.push({f:'WMS',lj:c.loja,e:[c.rua,c.predio,c.nivel,c.apto].filter(x=>x!=null&&x!=='').join('-')||'—',ru:v(c.rua),pr:v(c.predio),ni:v(c.nivel),ap:v(c.apto),it:e?e.it:0,pc:e?e.q:0}); }); }
+ const A=new Map();
+ todos.forEach(r=>{ if(!r.l) return; const k=r.lj+'|'+r.l; let o=A.get(k); if(!o){ o={lj:r.lj,l:r.l,it:0,pc:0}; A.set(k,o); } const s=Number(r.s)||0; if(s>0){ o.it++; o.pc+=s; } });
+ A.forEach(o=>{ const p=locERP(o.l); L.push({f:'ERP',lj:o.lj,e:o.l,ru:p.ruaK,pr:p.prK,ni:p.ni,ap:p.ap,it:o.it,pc:o.pc,sp:!p.ok}); });
+ _emC={P,todos,k:k0,L}; return L;
+}
+const _emNat=(a,b)=>String(a).localeCompare(String(b),'pt-BR',{numeric:true});
+function emHtml(todos){
+ if(!window._PWMS&&!window._emTry&&typeof carregarPosWms==='function'){ window._emTry=true; carregarPosWms().then(()=>{ if(cur==='end') renderGeral(); }).catch(()=>{}); }
+ const L0=emDados(todos), temW=L0.some(x=>x.f==='WMS'), temE=L0.some(x=>x.f==='ERP');
+ if(!L0.length) return `<article class="pn w2"><h3>🗺️ Endereços por rua · prédio · nível · apto</h3><p style="color:var(--mu)">${window._PWMS||window._emTry===false?'Sem endereços para mostrar.':'Carregando posições do WMS e locações do ERP…'}</p></article>`;
+ const ex=(k)=>x=>(!EM.fonte||x.f===EM.fonte)&&(!EM.lj||x.lj===EM.lj)&&(k==='ru'||!EM.ru||x.ru===EM.ru)&&(k==='pr'||!EM.pr||x.pr===EM.pr)&&(k==='ni'||!EM.ni||x.ni===EM.ni)&&(k==='ap'||!EM.ap||x.ap===EM.ap);
+ const L=L0.filter(ex('')), eixo=EM.eixo||(EM.fonte==='WMS'?'pr':'ni'), mp=EM.m==='pcs';
+ const opts=(k,lab)=>{ const vs=[...new Set(L0.filter(ex(k)).map(x=>x[k]))].sort(_emNat); return `<label class="fl">${lab}<select class="emsel" data-k="${k}"><option value="">Todos</option>${vs.map(x=>`<option${EM[k]===x?' selected':''}>${esc(x)}</option>`).join('')}</select></label>`; };
+ const lojas=[...new Set(L0.map(x=>x.lj))].sort(), nF=['fonte','lj','ru','pr','ni','ap'].filter(k=>EM[k]).length;
+ const seg=(arr,cur0,attr)=>`<span class="seg">${arr.map(([v,l])=>`<button type="button" ${attr}="${v}" aria-pressed="${cur0===v}">${l}</button>`).join('')}</span>`;
+ const ruasU=new Set(L.map(x=>x.ru)), prU=new Set(L.map(x=>x.pr).filter(x=>x!=='—')), niU=new Set(L.map(x=>x.ni).filter(x=>x!=='—'));
+ const nW=L.filter(x=>x.f==='WMS').length, nE=L.filter(x=>x.f==='ERP').length, occ=L.filter(x=>x.pc>0).length, pcs=L.reduce((s,x)=>s+x.pc,0), sp=L.filter(x=>x.sp).length;
+ const kp=[['Endereços',N(L.length),`${N(nW)} WMS · ${N(nE)} ERP`],['Com estoque',N(occ),L.length?Math.round(occ/L.length*100)+'% ocupados':''],['Vazios',N(L.length-occ),'sem saldo positivo'],['Peças',N(pcs),''],['Ruas',N([...ruasU].filter(x=>x!=='—'&&x!=='Sem padrão').length),`${N(prU.size)} prédios/áreas · ${N(niU.size)} níveis`]]
+  .map(([l,v,s])=>`<div class="k" style="padding:.55rem .7rem"><span style="font-size:.7rem">${l}</span><b style="font-size:1.15rem">${v}</b>${s?`<small>${s}</small>`:''}</div>`).join('');
+ // mapa rua × (prédio | nível)
+ const R=[...ruasU].sort(_emNat), C=[...new Set(L.map(x=>x[eixo]))].sort((a,b)=>(a==='—')-(b==='—')||_emNat(a,b)), m=new Map();
+ L.forEach(x=>{ const k=x.ru+'\u0001'+x[eixo]; m.set(k,(m.get(k)||0)+(mp?x.pc:1)); });
+ const mx=Math.max(1,...m.values());
+ const heat=`<div class="hm" style="--c:${C.length}"><span></span>${C.map(c=>`<i>${esc(c)}</i>`).join('')}`+R.map(r=>`<i>${/^\d+$/.test(r)?'R'+esc(r):esc(r)}</i>`+C.map(c=>{ const v=m.get(r+'\u0001'+c)||0, a=Math.sqrt(v/mx), on=EM.ru===r&&EM[eixo]===c;
+   return `<button type="button" class="hce${on?' on':''}${v?'':' z'}${a<.55?' lo':''}" style="--a:${a.toFixed(2)}" data-emr="${esc(r)}" data-emc="${esc(c)}" title="Rua ${esc(r)} · ${eixo==='pr'?'prédio/área':'nível'} ${esc(c)}: ${N(v)} ${mp?'peças':'endereços'}">${v?N(v):''}</button>`; }).join('')).join('')+'</div>';
+ const cnt=k=>{ const o=new Map(); L.forEach(x=>o.set(x[k],(o.get(x[k])||0)+1)); return [...o.entries()].sort((a,b)=>_emNat(a[0],b[0])); };
+ const bar=(arr,k,cor)=>{ const mxv=Math.max(1,...arr.map(a=>a[1])); return `<div style="display:grid;gap:.15rem;max-height:17rem;overflow:auto">${arr.map(([x,n])=>`<div data-emb="${k}" data-emv="${esc(x)}" title="Clique para filtrar" style="display:grid;grid-template-columns:4.5rem 1fr 4rem;gap:.5rem;align-items:center;cursor:pointer;font-size:.78rem"><span>${esc(x)}</span><i style="display:block;height:.7rem;border-radius:3px;background:${cor};width:${Math.max(2,n/mxv*100)}%"></i><b style="text-align:right">${N(n)}</b></div>`).join('')}</div>`; };
+ const P=25, pgs=Math.max(1,Math.ceil(L.length/P)); EM.pg=Math.min(EM.pg,pgs-1);
+ const LS=L.slice().sort((a,b)=>_emNat(a.ru,b.ru)||_emNat(a.pr,b.pr)||_emNat(a.ni,b.ni)||_emNat(a.ap,b.ap)||_emNat(a.e,b.e));
+ const rows=LS.slice(EM.pg*P,EM.pg*P+P).map(x=>`<tr><td>${x.f==='WMS'?'<span class="bd ok">WMS</span>':'<span class="bd">ERP</span>'}</td><td>${esc(x.lj)}</td><td><b>${esc(x.e)}</b>${x.sp?' <span class="bd bad" title="Fora do padrão">sem padrão</span>':''}</td><td>${esc(x.ru)}</td><td>${esc(x.pr)}</td><td>${esc(x.ni)}</td><td>${esc(x.ap)}</td><td style="text-align:right">${N(x.it)}</td><td style="text-align:right">${N(x.pc)}</td></tr>`).join('');
+ return `<article class="pn w2" id="em-box"><h3>🗺️ Endereços por rua · prédio · nível · apto <small style="font-weight:400;color:var(--mu)">— posições do WMS e locação do ERP${temW&&temE?'':temW?' (só WMS importado)':' (só ERP)'}</small></h3>
+  <div style="display:flex;flex-wrap:wrap;gap:.6rem;align-items:flex-end;margin-bottom:.7rem">
+   <div class="fl">Fonte${seg([['','Todas'],['WMS','WMS'],['ERP','ERP']],EM.fonte,'data-emf')}</div>
+   ${lojas.length>1?`<label class="fl">Filial<select class="emsel" data-k="lj"><option value="">Todas</option>${lojas.map(x=>`<option${EM.lj===x?' selected':''}>${esc(x)}</option>`).join('')}</select></label>`:''}
+   ${opts('ru','Rua')}${opts('pr','Prédio / área')}${opts('ni','Nível')}${opts('ap','Apto')}
+   <div class="fa"><button id="em-clr" class="bt" type="button"${nF?'':' disabled'}>${nF?`Limpar (${nF})`:'Limpar'}</button><button id="em-csv" class="bt" type="button">Exportar Excel</button></div></div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.5rem;margin-bottom:.8rem">${kp}</div>
+  <h4 style="margin:.2rem 0 .4rem">Mapa do depósito (rua × ${eixo==='pr'?'prédio/área':'nível'}) ${seg([['end','Endereços'],['pcs','Peças']],EM.m,'data-emm')} ${seg([['pr','Prédio/área'],['ni','Nível']],eixo,'data-emx')}</h4>${heat}
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:1rem;margin:1rem 0">
+   <div><h4 style="margin:0 0 .3rem">Endereços por nível</h4>${bar(cnt('ni'),'ni','var(--y)')}</div>
+   <div><h4 style="margin:0 0 .3rem">Endereços por apto</h4>${bar(cnt('ap'),'ap','var(--bl)')}</div>
+   <div><h4 style="margin:0 0 .3rem">Endereços por rua</h4>${bar(cnt('ru'),'ru','var(--ok)')}</div></div>
+  <div class="tw"><table class="ped-tb"><thead><tr><th>Fonte</th><th>Filial</th><th>Endereço</th><th>Rua</th><th>Prédio / área</th><th>Nível</th><th>Apto</th><th style="text-align:right">Itens</th><th style="text-align:right">Peças</th></tr></thead><tbody>${rows||'<tr><td colspan="9" style="color:var(--mu)">Nenhum endereço com esses filtros.</td></tr>'}</tbody></table></div>
+  <div class="pg"><span>${L.length?`${N(EM.pg*P+1)}–${N(Math.min(EM.pg*P+P,L.length))} de ${N(L.length)}`:'0 endereços'}</span><div><button class="bt" data-empg="-1"${EM.pg<1?' disabled':''}>Anterior</button><button class="bt" data-empg="1"${EM.pg>=pgs-1?' disabled':''}>Próxima</button></div></div>
+  <p class="mu2" style="font-size:.74rem;margin:.5rem 0 0">ERP: o número antes da letra é a <b>rua</b>, a letra é o <b>nível</b> e o número depois é o <b>apto</b> (7-C2 = rua 7, nível C, apto 2; prefixos como P/LT ficam na rua: P8-F7 = rua P8; a letra solta de LT1R-G2 vai em prédio/área). WMS: rua, prédio, nível e apto do cadastro de posições. “Itens” = produtos com saldo no endereço.</p></article>`;
+}
+function emFiltrados(){ const todos=(D.sp_all&&D.sp_all.length?D.sp_all:D.sp), L0=emDados(todos); return L0.filter(x=>(!EM.fonte||x.f===EM.fonte)&&(!EM.lj||x.lj===EM.lj)&&(!EM.ru||x.ru===EM.ru)&&(!EM.pr||x.pr===EM.pr)&&(!EM.ni||x.ni===EM.ni)&&(!EM.ap||x.ap===EM.ap)); }
+document.addEventListener('change',e=>{ const el=e.target.closest('.emsel'); if(!el||cur!=='end') return; EM[el.dataset.k]=el.value; EM.pg=0; renderGeral(); });
+document.addEventListener('click',e=>{ if(cur!=='end') return; const t=e.target;
+ let b; if(b=t.closest('[data-emf]')){ EM.fonte=b.dataset.emf; EM.pg=0; renderGeral(); return; }
+ if(b=t.closest('[data-emm]')){ EM.m=b.dataset.emm; renderGeral(); return; }
+ if(b=t.closest('[data-emx]')){ EM.eixo=b.dataset.emx; renderGeral(); return; }
+ if(b=t.closest('[data-emr]')){ const eixo=EM.eixo||(EM.fonte==='WMS'?'pr':'ni'), same=EM.ru===b.dataset.emr&&EM[eixo]===b.dataset.emc; EM.ru=same?'':b.dataset.emr; EM[eixo]=same?'':b.dataset.emc; EM.pg=0; renderGeral(); return; }
+ if(b=t.closest('[data-emb]')){ const k=b.dataset.emb; EM[k]=EM[k]===b.dataset.emv?'':b.dataset.emv; EM.pg=0; renderGeral(); return; }
+ if(b=t.closest('[data-empg]')){ EM.pg=Math.max(0,EM.pg+Number(b.dataset.empg)); renderGeral(); return; }
+ if(t.closest('#em-clr')){ Object.assign(EM,{fonte:'',lj:'',ru:'',pr:'',ni:'',ap:'',eixo:'',pg:0}); renderGeral(); return; }
+ if(t.closest('#em-csv')){ const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"', nf=v=>String(v??'').replace('.',',');
+  const lin=[['Fonte','Filial','Endereço','Rua','Prédio/área','Nível','Apto','Itens','Peças'].map(q).join(';')];
+  emFiltrados().sort((a,b)=>_emNat(a.ru,b.ru)||_emNat(a.pr,b.pr)||_emNat(a.ni,b.ni)||_emNat(a.ap,b.ap)).forEach(x=>lin.push([x.f,x.lj,x.e,x.ru,x.pr,x.ni,x.ap,x.it,nf(x.pc)].map(q).join(';')));
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['﻿'+lin.join('\n')],{type:'text/csv;charset=utf-8'})); a.download='enderecos-rua-predio-nivel-apto.csv'; a.click(); URL.revokeObjectURL(a.href); } });
 function bootEnd(){
  if(!window._giro&&!_giroLoad){
   _giroLoad=_sb.rpc('giro_produtos').then(({data,error})=>{
@@ -3649,7 +3743,7 @@ function bootEnd(){
  const altoV=temGiro?itensF.filter(r=>giroDe(r)[0]>0).sort((a,b)=>giroDe(b)[0]-giroDe(a)[0]):[];
  const misturados=endsF.filter(a=>a.mar.size>=5).sort((a,b)=>b.mar.size-a.mar.size);
  const carregando=`<p style="color:var(--mu)">${window._giroErro?'Não foi possível carregar as vendas.':'Carregando vendas dos itens…'}</p>`;
- $('#ch').innerHTML=(mostraItens?unifHtml():'')+
+ $('#ch').innerHTML=emHtml(todos)+(mostraItens?unifHtml():'')+
   `<article class="pn"><h3>📦 Endereços por quantidade de itens</h3>${barras(porFx,'fx',EF.fx,'var(--y)',x=>`${N(x.v)} end. · ${N(x.it)} itens`)}</article>`+
   `<article class="pn"><h3>🏷️ Top 20 endereços com mais itens</h3>${barras(topE,'sel',EF.sel,'var(--bad)',x=>`${N(x.v)} itens · ${N(x.p)} pç`)}</article>`+
   `<article class="pn"><h3>🛣️ Itens por rua / área (top 25)</h3>${barras(ruasT,'rua',EF.rua,'var(--ok)',x=>`${N(x.v)} itens · ${N(x.e)} end.`)}</article>`+
@@ -3847,7 +3941,7 @@ document.addEventListener('click',e=>{
 // ═══════════════════════════════════════════════════════
 // PLANO DE INVENTÁRIO — cronograma, dimensionamento da equipe e prazo, a partir das Posições WMS da filial
 // ═══════════════════════════════════════════════════════
-const IPL={lj:'LT',ini:'',prazo:30,nec:'',atu:'',cen:'nec',hd:8,ef:80,tpos:2,tvaz:30,tpec:6,rec:15,prep:3,fech:2,dsem:6,fer:'2026-12-25'};
+const IPL={fonte:'auto',lj:'LT',ini:'',prazo:30,nec:'',atu:'',cen:'nec',hd:8,ef:80,tpos:2,tvaz:30,tpec:6,rec:15,prep:3,fech:2,dsem:6,fer:'2026-12-25'};
 try{Object.assign(IPL,JSON.parse(localStorage.getItem('lt-ipl')||'{}'))}catch(e){}
 const iplSave=()=>{try{localStorage.setItem('lt-ipl',JSON.stringify(IPL))}catch(e){}};
 const iplP2=n=>String(n).padStart(2,'0');
@@ -3863,11 +3957,35 @@ function iplUtil(s,fer){ const w=iplD(s).getDay(); if(w===0) return false; if(Nu
 function iplUteis(ini,n,fer){ const a=[]; let d=ini; for(let g=0;a.length<n&&g<900;g++){ if(iplUtil(d,fer)) a.push(d); d=iplAdd(d,1); } return a; }
 // totais por rua → prédio (somente contagens; as horas são calculadas conforme as premissas)
 let _iplCache=null;
+// Fonte das posições: WMS (cadastro de posições) ou locação do ERP (estoque). "auto" = WMS quando a filial tem cadastro; senão, ERP.
+const iplErpRows=lj=>((window._DFULL&&(window._DFULL.sp_all||window._DFULL.sp))||D.sp_all||D.sp||[]).filter(r=>r.lj===lj);
+function iplFonteDe(lj){
+ const P=window._PWMS, temW=!!(P&&(P.cad.some(c=>c.loja===lj)||P.est.some(r=>r.loja===lj))), temE=iplErpRows(lj).some(r=>r.l);
+ const f=IPL.fonte==='erp'||IPL.fonte==='wms'?IPL.fonte:(temW?'wms':'erp');
+ return {f,temW,temE};
+}
+function iplDadosErp(lj){
+ const rows=iplErpRows(lj), A=new Map(); let semEnd=0, semPad=0; const skus=new Set(); let pecasT=0;
+ rows.forEach(r=>{ const s=Number(r.s)||0; if(s>0&&!r.l) semEnd++; const e=String(r.l||'').trim(); if(!e) return;
+  const o=A.get(e)||{q:0}; if(s>0){ o.q+=s; skus.add(String(r.c||r.r||'').toUpperCase()); pecasT+=s; } A.set(e,o); });
+ if(!A.size) return null;
+ const R=new Map(), get=(ru,ni)=>{ let m=R.get(ru); if(!m){ m=new Map(); R.set(ru,m); } let o=m.get(ni); if(!o){ o={end:0,occ:0,vaz:0,pec:0}; m.set(ni,o); } return o; };
+ A.forEach((v,e)=>{ const p=locERP(e); if(!p.ok) semPad++; const o=get(p.ruaK,p.ni); o.end++; if(v.q>0){ o.occ++; o.pec+=v.q; } else o.vaz++; });
+ const key=k=>{ const m=String(k).match(/^([A-Z]*)(\d*)$/); return k==='Sem padrão'?[2,'',0]:m?[m[1]?1:0,m[1],Number(m[2]||0)]:[1,k,0]; };
+ const cmp=(a,b)=>{ const x=key(a),y=key(b); return x[0]-y[0]||x[1].localeCompare(y[1])||x[2]-y[2]; };
+ const cmpN=(a,b)=>(a==='—')-(b==='—')||String(a).localeCompare(String(b),'pt-BR');
+ const ruas=[...R.entries()].sort((a,b)=>cmp(a[0],b[0])).map(([ru,m])=>({ru,pr:[...m.entries()].sort((a,b)=>cmpN(a[0],b[0])).map(([p,o])=>({p,o}))}));
+ const tot={end:0,occ:0,vaz:0,pec:0}; let nPred=0;
+ ruas.forEach(r=>{ r.tot={end:0,occ:0,vaz:0,pec:0}; r.pr.forEach(p=>{ nPred++; ['end','occ','vaz','pec'].forEach(k=>{ r.tot[k]+=p.o[k]; tot[k]+=p.o[k]; }); }); });
+ return {ruas,tot,nRuas:ruas.filter(r=>r.ru!=='Sem padrão').length,nPred,skus:skus.size,semCad:semEnd,semPad,pecasT,fonte:'erp',u2:'nível'};
+}
 function iplDados(lj){
  const P=window._PWMS; if(!P) return null;
- if(_iplCache&&_iplCache.P===P&&_iplCache.lj===lj) return _iplCache.dd;
+ const fo=iplFonteDe(lj).f, erpRef=D.sp_all||D.sp;
+ if(_iplCache&&_iplCache.P===P&&_iplCache.lj===lj&&_iplCache.fo===fo&&_iplCache.er===erpRef) return _iplCache.dd;
+ if(fo==='erp'){ const dd=iplDadosErp(lj); _iplCache={P,lj,fo,er:erpRef,dd}; return dd; }
  const cad=P.cad.filter(c=>c.loja===lj), estL=P.est.filter(r=>r.loja===lj);
- if(!cad.length&&!estL.length){ _iplCache={P,lj,dd:null}; return null; }
+ if(!cad.length&&!estL.length){ _iplCache={P,lj,fo,er:erpRef,dd:null}; return null; }
  const est=new Map(), skus=new Set(); let pecasT=0;
  estL.forEach(r=>{ const q=Number(r.qtde)||0, k=r.pos_id==null?'?':r.pos_id; const o=est.get(k)||{q:0}; o.q+=q; est.set(k,o); pecasT+=q; if(r.referencia) skus.add(String(r.referencia).trim().toUpperCase()); });
  const R=new Map();
@@ -3879,8 +3997,8 @@ function iplDados(lj){
  const ruas=[...R.entries()].sort((a,b)=>cmp(a[0],b[0])).map(([ru,m])=>({ru,pr:[...m.entries()].sort((a,b)=>cmp(a[0],b[0])).map(([p,o])=>({p,o}))}));
  const tot={end:0,occ:0,vaz:0,pec:0}; let nPred=0;
  ruas.forEach(r=>{ r.tot={end:0,occ:0,vaz:0,pec:0}; r.pr.forEach(p=>{ nPred+=p.p==='?'?0:1; ['end','occ','vaz','pec'].forEach(k=>{ r.tot[k]+=p.o[k]; tot[k]+=p.o[k]; }); }); });
- const dd={ruas,tot,nRuas:ruas.filter(r=>r.ru!=='?').length,nPred,skus:skus.size,semCad,pecasT};
- _iplCache={P,lj,dd}; return dd;
+ const dd={ruas,tot,nRuas:ruas.filter(r=>r.ru!=='?').length,nPred,skus:skus.size,semCad,pecasT,fonte:'wms',u2:'prédio'};
+ _iplCache={P,lj,fo,er:erpRef,dd}; return dd;
 }
 // horas-pessoa por unidade (prédio) e totais, conforme as premissas
 function iplHoras(dd){
@@ -3913,10 +4031,10 @@ function iplPlano(dd,sc){
   while(cap>1e-9&&i<U.length){ const u=U[i], rest=u.h*(1-used[i]); if(u.h<=0){ used[i]=1; i++; continue; }
    const take=Math.min(rest,cap), f=take/u.h; segs.push({ru:u.ru,pr:u.pr,f}); h+=take; end+=u.o.end*f; pec+=u.o.pec*f; used[i]+=f; cap-=take; if(used[i]>=1-1e-9) i++; }
   acum+=h; rows.push({d,h,end,pec,segs,pct:dd.hef?Math.min(100,acum/dd.hef*100):100}); });
- const rl=ru=>ru==='?'?'Sem cadastro':'Rua '+ru;
- rows.forEach(r=>{ const ruas=[...new Set(r.segs.map(s=>s.ru))]; r.lbl=ruas.map(ru=>{ const ss=r.segs.filter(s=>s.ru===ru), prs=ss.map(s=>s.pr).filter(p=>p!=='?'), R0=dd.ruas.find(x=>x.ru===ru), all=R0.pr.map(p=>p.p).filter(p=>p!=='?');
-   const a=prs.length?Math.min(...prs):null, b=prs.length?Math.max(...prs):null, full=!prs.length||(a===all[0]&&b===all[all.length-1]&&ss.every(s=>s.f>.999));
-   return full?rl(ru):rl(ru)+' (pr. '+(a===b?a:a+'–'+b)+')'; }); r.lbl=!r.lbl.length?'—':r.lbl.length>3?r.lbl[0]+' → '+r.lbl[r.lbl.length-1]+' · '+r.lbl.length+' ruas':r.lbl.join(' · '); });
+ const rl=ru=>ru==='?'?'Sem cadastro':ru==='Sem padrão'?'Sem padrão':'Rua '+ru, u2=dd.u2==='nível'?'nív. ':'pr. ';
+ rows.forEach(r=>{ const ruas=[...new Set(r.segs.map(s=>s.ru))]; r.lbl=ruas.map(ru=>{ const ss=r.segs.filter(s=>s.ru===ru), prs=ss.map(s=>s.pr).filter(p=>p!=='?'&&p!=='—'), R0=dd.ruas.find(x=>x.ru===ru), all=R0.pr.map(p=>p.p).filter(p=>p!=='?'&&p!=='—');
+   const ix=p=>all.indexOf(p), a=prs.length?prs.reduce((m,p)=>ix(p)<ix(m)?p:m):null, b=prs.length?prs.reduce((m,p)=>ix(p)>ix(m)?p:m):null, full=!prs.length||(a===all[0]&&b===all[all.length-1]&&ss.every(s=>s.f>.999));
+   return full?rl(ru):rl(ru)+' ('+u2+(a===b?a:a+'–'+b)+')'; }); r.lbl=!r.lbl.length?'—':r.lbl.length>3?r.lbl[0]+' → '+r.lbl[r.lbl.length-1]+' · '+r.lbl.length+' ruas':r.lbl.join(' · '); });
  return rows;
 }
 function iplChart(dd,lista){
@@ -3933,8 +4051,8 @@ function iplChart(dd,lista){
 function iplBarRuas(dd){
  const A=dd.ruas, n=A.length, W=Math.max(900,n*46+90),H=170,L=46,R=14,T=12,B=40,pw=W-L-R,ph=H-T-B,sl=pw/n, mx=Math.max(...A.map(r=>r.h),1);
  let g=''; [0,.5,1].forEach(f=>{ const yy=T+ph*(1-f); g+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="var(--ln)"/><text x="${L-6}" y="${yy+4}" text-anchor="end" font-size="11" fill="var(--mu)">${iplN(mx*f,0)} h</text>`; });
- A.forEach((r,i)=>{ const bh=ph*r.h/mx, bx=L+sl*i+sl*.18, bw=sl*.64, lb=r.ru==='?'?'s/cad.':'R'+r.ru;
-  g+=`<rect x="${bx.toFixed(1)}" y="${(T+ph-bh).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="var(--y)"><title>${r.ru==='?'?'Sem cadastro':'Rua '+r.ru}: ${iplN(r.h,1)} h-pessoa · ${iplN(r.tot.end)} endereços (${iplN(r.tot.occ)} com estoque) · ${iplN(r.tot.pec)} peças</title></rect><text x="${(bx+bw/2).toFixed(1)}" y="${H-24}" text-anchor="middle" font-size="11" fill="var(--mu)">${lb}</text><text x="${(bx+bw/2).toFixed(1)}" y="${H-10}" text-anchor="middle" font-size="10" fill="var(--mu)">${iplN(r.tot.end)}</text>`; });
+ A.forEach((r,i)=>{ const bh=ph*r.h/mx, bx=L+sl*i+sl*.18, bw=sl*.64, lb=r.ru==='?'||r.ru==='Sem padrão'?'s/cad.':/^\d+$/.test(String(r.ru))?'R'+r.ru:r.ru;
+  g+=`<rect x="${bx.toFixed(1)}" y="${(T+ph-bh).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="var(--y)"><title>${r.ru==='?'||r.ru==='Sem padrão'?'Sem cadastro/padrão':'Rua '+r.ru}: ${iplN(r.h,1)} h-pessoa · ${iplN(r.tot.end)} endereços (${iplN(r.tot.occ)} com estoque) · ${iplN(r.tot.pec)} peças</title></rect><text x="${(bx+bw/2).toFixed(1)}" y="${H-24}" text-anchor="middle" font-size="11" fill="var(--mu)">${lb}</text><text x="${(bx+bw/2).toFixed(1)}" y="${H-10}" text-anchor="middle" font-size="10" fill="var(--mu)">${iplN(r.tot.end)}</text>`; });
  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="Carga de trabalho por rua">${g}</svg>`;
 }
 const IPL_PRATICAS=[
@@ -3955,22 +4073,23 @@ function bootInvPlan(){
   return; }
  const hoje=iplIso(new Date()); if(!IPL.ini||IPL.ini<hoje) IPL.ini=iplAdd(hoje,1);
  const P=window._PWMS, lojas=[...new Set([...P.cad.map(c=>c.loja),...P.est.map(r=>r.loja)])].filter(Boolean).sort();
- const opLj=['LT','LL'].map(l=>`<option value="${l}"${IPL.lj===l?' selected':''}>${l}${lojas.includes(l)?'':' (sem posições importadas)'}</option>`).join('');
+ const _fx=l=>iplFonteDe(l), opLj=['LT','LL'].map(l=>{ const x=_fx(l); return `<option value="${l}"${IPL.lj===l?' selected':''}>${l}${x.temW?'':x.temE?' (locação do ERP)':' (sem posições importadas)'}</option>`; }).join('');
+ const _fz=iplFonteDe(IPL.lj), opFo=`<label>Fonte das posições<select class="iplsel" data-ik="fonte"><option value="auto"${IPL.fonte==='auto'?' selected':''}>Automática (${_fz.f==='wms'?'WMS':'locação do ERP'})</option><option value="wms"${IPL.fonte==='wms'?' selected':''}${_fz.temW?'':' disabled'}>Posições do WMS</option><option value="erp"${IPL.fonte==='erp'?' selected':''}${_fz.temE?'':' disabled'}>Locação do ERP</option></select></label>`;
  const dd=iplDados(IPL.lj);
  if(!dd){ kp.innerHTML=''; $('#e-fb').innerHTML='';
-  ch.innerHTML=`<article class="pn w2"><h3>🗓️ Plano de inventário</h3><div class="ipl-f" style="max-width:16rem;margin-bottom:.8rem"><label>Filial<select class="iplsel" data-ik="lj">${opLj}</select></label></div><p style="color:var(--mu)">Ainda não há posições da filial <b>${esc(IPL.lj)}</b> no banco. Na <b>tela inicial</b>, no bloco <b>Posições WMS</b>, selecione a pasta (ou os 3 arquivos: Estoque Posição, Mapeamento de Produto e Posições de Estoque) da filial ${esc(IPL.lj)}. Depois de importar, volte a esta aba e o plano é montado automaticamente.</p></article>`; return; }
+  ch.innerHTML=`<article class="pn w2"><h3>🗓️ Plano de inventário</h3><div class="ipl-f" style="max-width:34rem;margin-bottom:.8rem"><label>Filial<select class="iplsel" data-ik="lj">${opLj}</select></label>${opFo}</div><p style="color:var(--mu)">Ainda não há posições da filial <b>${esc(IPL.lj)}</b> no banco. Na <b>tela inicial</b>, no bloco <b>Posições WMS</b>, selecione a pasta (ou os 3 arquivos: Estoque Posição, Mapeamento de Produto e Posições de Estoque) da filial ${esc(IPL.lj)}. Depois de importar, volte a esta aba e o plano é montado automaticamente.</p></article>`; return; }
  const k=(l,v,s)=>`<div class="k"><span>${l}</span><b>${v}</b>${s?`<small>${s}</small>`:''}</div>`;
  kp.innerHTML=
-  k('📍 Total de endereços',iplN(dd.tot.end),`cadastro de posições da ${esc(IPL.lj)} (rua · prédio · nível · apto)`)+
+  k('📍 Total de endereços',iplN(dd.tot.end),dd.fonte==='erp'?`locações do ERP da ${esc(IPL.lj)} (rua · nível · apto)`:`cadastro de posições da ${esc(IPL.lj)} (rua · prédio · nível · apto)`)+
   k('📦 Posições com estoque',iplN(dd.tot.occ),`${dd.tot.end?iplN(dd.tot.occ/dd.tot.end*100,1):0}% dos endereços ocupados`)+
   k('⬜ Posições vazias',iplN(dd.tot.vaz),'conferência rápida (confirmar que estão vazias)')+
   k('🧮 Total de peças',iplN(dd.tot.pec),`${iplN(dd.skus)} produtos distintos`)+
-  k('🛣️ Total de ruas',iplN(dd.nRuas),`${iplN(dd.nPred)} prédios (rua × prédio)`)+
+  k('🛣️ Total de ruas',iplN(dd.nRuas),dd.fonte==='erp'?`${iplN(dd.nPred)} níveis (rua × nível)${dd.semPad?' · '+iplN(dd.semPad)+' sem padrão':''}`:`${iplN(dd.nPred)} prédios (rua × prédio)`)+
   k('⏱️ Esforço total','<span id="ipl-kh">—</span>','horas-pessoa, com recontagem e eficiência');
  const inp=(key,l,tp,ex)=>`<label>${l}<input class="iplin" data-ik="${key}" type="${tp||'number'}" ${tp==='date'||tp==='text'?'':'min="0" step="any"'} value="${esc(IPL[key])}"${ex||''}></label>`;
  ch.innerHTML=
   `<article class="pn w2" id="ipl-cfg"><h3>🗓️ Plano de inventário — ${esc(IPL.lj)} <small style="font-weight:400;color:var(--mu)">— informe as equipes e veja o prazo</small></h3>
-   <div class="ipl-f"><label>Filial<select class="iplsel" data-ik="lj">${opLj}</select></label>${inp('ini','Início','date')}${inp('prazo','Prazo (dias corridos)')}
+   <div class="ipl-f"><label>Filial<select class="iplsel" data-ik="lj">${opLj}</select></label>${opFo}${inp('ini','Início','date')}${inp('prazo','Prazo (dias corridos)')}
     <label class="ipl-hl">👥 Pessoas necessárias<input class="iplin" data-ik="nec" type="number" min="1" step="1" id="ipl-nec" value="${esc(IPL.nec)}" placeholder="auto"></label>
     <label class="ipl-hl">👤 Pessoas atuais<input class="iplin" data-ik="atu" type="number" min="0" step="1" value="${esc(IPL.atu)}" placeholder="informe"></label></div>
    <details class="ipl-pm"><summary>Premissas de produtividade e calendário (ajuste depois do piloto)</summary>
@@ -3978,6 +4097,7 @@ function bootInvPlan(){
      <label>Dias de trabalho<select class="iplsel" data-ik="dsem"><option value="6"${Number(IPL.dsem)===6?' selected':''}>Segunda a sábado</option><option value="5"${Number(IPL.dsem)===5?' selected':''}>Segunda a sexta</option></select></label>
      <label style="grid-column:span 2">Feriados / dias sem contagem<input class="iplin" data-ik="fer" type="text" value="${esc(IPL.fer)}" placeholder="2026-12-25, 2027-01-01"></label></div>
     <p class="mu2" style="font-size:.74rem;margin:.5rem 0 0">Os tempos são valores iniciais de referência de mercado para contagem com coletor; o ideal é medir em uma rua-piloto e corrigir aqui. O sistema já inclui a eficiência (pausas, deslocamento) e a recontagem das divergências.</p></details></article>
+   ${dd.fonte==='erp'?`<article class="pn w2" style="margin-top:0"><p class="mu2" style="font-size:.78rem;margin:0">📌 <b>Fonte: locação do ERP (planilha de estoque ${esc(IPL.lj)}).</b> Regra aplicada: o número antes da letra é a <b>rua</b>, a letra é o <b>nível</b> e o número depois da letra é o <b>apto</b> (ex.: <b>7-C2</b> = rua 7, nível C, apto 2). Prefixos como P e LT ficam junto da rua (ex.: <b>P8-F7</b> = rua P8, nível F, apto 7). Endereços iguais contam uma vez; vazio = sem saldo positivo.${dd.semPad?` ${iplN(dd.semPad)} endereço(s) fora do padrão aparecem em “Sem padrão”.`:''}</p></article>`:''}
    <div id="ipl-res" style="display:contents"></div>`;
  iplCalc();
 }
@@ -4013,7 +4133,7 @@ function iplCalc(){
   (scSel?`<article class="pn w2"><h3>📅 Cronograma ${toggle} <button class="bt" type="button" id="ipl-csv" style="font-size:.72rem;padding:.15rem .55rem;margin-left:.5rem">Exportar Excel</button></h3>
    <div class="tw"><table class="ped-tb ipl-tb"><thead><tr><th>Fase</th><th>Período</th><th>O que fazer</th></tr></thead><tbody>${f1}</tbody></table></div>
    <div class="tw" style="max-height:420px;overflow:auto;margin-top:.7rem"><table class="ped-tb"><thead><tr><th>Dia</th><th>Data</th><th>Frente de contagem (ruas)</th><th style="text-align:right">Endereços</th><th style="text-align:right">Peças</th><th style="text-align:right">Horas-pessoa</th><th style="text-align:right">Acumulado</th></tr></thead><tbody>${linhas}</tbody></table></div>
-   <p class="mu2" style="font-size:.74rem;margin:.5rem 0 0">Sequência física por rua → prédio → nível → apto. Feriados e dias sem contagem entram em “Premissas”. A ordem dentro de cada rua pode ser ajustada pela operação sem mudar o prazo.</p></article>`:'')+
+   <p class="mu2" style="font-size:.74rem;margin:.5rem 0 0">Sequência física por rua → ${dd.u2} → apto. Feriados e dias sem contagem entram em “Premissas”. A ordem dentro de cada rua pode ser ajustada pela operação sem mudar o prazo.</p></article>`:'')+
   `<article class="pn w2"><h3>✅ Melhores práticas de inventário geral</h3><details class="ipl-pm" open><summary>Ver / recolher</summary><ol class="ipl-bp">${IPL_PRATICAS.map(([t,d])=>`<li><b>${esc(t)}.</b> ${esc(d)}</li>`).join('')}</ol></details></article>`;
  window._iplPlano=plano; window._iplSc=scSel;
 }
