@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261202-1725">
+<meta name="version" content="20261202-1733">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -3597,9 +3597,10 @@ function emDados(todos){
  _emC={P,todos,k:k0,L}; return L;
 }
 const _emNat=(a,b)=>String(a).localeCompare(String(b),'pt-BR',{numeric:true});
-function emHtml(todos){
+function emHtml(todos,wok){
+ window._emLast=todos; window._emWok=wok||null;
  if(!window._PWMS&&!window._emTry&&typeof carregarPosWms==='function'){ window._emTry=true; carregarPosWms().then(()=>{ if(cur==='end') renderGeral(); }).catch(()=>{}); }
- const L0=emDados(todos), temW=L0.some(x=>x.f==='WMS'), temE=L0.some(x=>x.f==='ERP');
+ const L0=emDados(todos).filter(x=>x.f!=='WMS'||!wok||wok(x)), temW=L0.some(x=>x.f==='WMS'), temE=L0.some(x=>x.f==='ERP');
  if(!L0.length) return `<article class="pn w2"><h3>🗺️ Endereços por rua · prédio · nível · apto</h3><p style="color:var(--mu)">${window._PWMS||window._emTry===false?'Sem endereços para mostrar.':'Carregando posições do WMS e locações do ERP…'}</p></article>`;
  const ex=(k)=>x=>(!EM.fonte||x.f===EM.fonte)&&(!EM.lj||x.lj===EM.lj)&&(k==='ru'||!EM.ru||x.ru===EM.ru)&&(k==='pr'||!EM.pr||x.pr===EM.pr)&&(k==='ni'||!EM.ni||x.ni===EM.ni)&&(k==='ap'||!EM.ap||x.ap===EM.ap);
  const L=L0.filter(ex('')), eixo=EM.eixo||(EM.fonte==='WMS'?'pr':'ni'), mp=EM.m==='pcs';
@@ -3637,7 +3638,22 @@ function emHtml(todos){
   <div class="pg"><span>${L.length?`${N(EM.pg*P+1)}–${N(Math.min(EM.pg*P+P,L.length))} de ${N(L.length)}`:'0 endereços'}</span><div><button class="bt" data-empg="-1"${EM.pg<1?' disabled':''}>Anterior</button><button class="bt" data-empg="1"${EM.pg>=pgs-1?' disabled':''}>Próxima</button></div></div>
   <p class="mu2" style="font-size:.74rem;margin:.5rem 0 0">ERP: o número antes da letra é a <b>rua</b>, a letra é o <b>nível</b> e o número depois é o <b>apto</b> (7-C2 = rua 7, nível C, apto 2; prefixos como P/LT ficam na rua: P8-F7 = rua P8; a letra solta de LT1R-G2 vai em prédio/área). WMS: rua, prédio, nível e apto do cadastro de posições. “Itens” = produtos com saldo no endereço.</p></article>`;
 }
-function emFiltrados(){ const todos=(D.sp_all&&D.sp_all.length?D.sp_all:D.sp), L0=emDados(todos); return L0.filter(x=>(!EM.fonte||x.f===EM.fonte)&&(!EM.lj||x.lj===EM.lj)&&(!EM.ru||x.ru===EM.ru)&&(!EM.pr||x.pr===EM.pr)&&(!EM.ni||x.ni===EM.ni)&&(!EM.ap||x.ap===EM.ap)); }
+// Filtros do bloco de endereços valem para a aba inteira: devolve o teste "este item (linha do ERP) passa?"
+function emAtivo(){ return !!(EM.fonte||EM.lj||EM.ru||EM.pr||EM.ni||EM.ap); }
+function emItemFn(){
+ const f=EM, campos=!!(f.ru||f.pr||f.ni||f.ap), wp=new Map();
+ (window._EWMS||[]).forEach(w=>{ const k=w.loja+'|'+String(w.referencia||'').trim().toUpperCase(); if(!w.referencia) return; (wp.get(k)||wp.set(k,[]).get(k)).push(w); });
+ const v=x=>x==null||x===''?'—':String(x);
+ return r=>{
+  if(f.lj&&r.lj!==f.lj) return false;
+  const ws=wp.get(r.lj+'|'+String(r.r||'').trim().toUpperCase())||[];
+  if(!campos) return f.fonte==='WMS'?ws.length>0:f.fonte==='ERP'?!!r.l:true;
+  const erp=()=>{ if(!r.l) return false; const p=locERP(r.l); return (!f.ru||p.ruaK===f.ru)&&(!f.pr||p.prK===f.pr)&&(!f.ni||p.ni===f.ni)&&(!f.ap||p.ap===f.ap); };
+  const wms=()=>ws.some(w=>(!f.ru||v(w.rua)===f.ru)&&(!f.pr||v(w.predio)===f.pr)&&(!f.ni||v(w.nivel)===f.ni)&&(!f.ap||v(w.apto)===f.ap));
+  return f.fonte==='ERP'?erp():f.fonte==='WMS'?wms():(erp()||wms());
+ };
+}
+function emFiltrados(){ const L0=emDados(window._emLast||(D.sp_all&&D.sp_all.length?D.sp_all:D.sp)).filter(x=>x.f!=='WMS'||!window._emWok||window._emWok(x)); return L0.filter(x=>(!EM.fonte||x.f===EM.fonte)&&(!EM.lj||x.lj===EM.lj)&&(!EM.ru||x.ru===EM.ru)&&(!EM.pr||x.pr===EM.pr)&&(!EM.ni||x.ni===EM.ni)&&(!EM.ap||x.ap===EM.ap)); }
 document.addEventListener('change',e=>{ const el=e.target.closest('.emsel'); if(!el||cur!=='end') return; EM[el.dataset.k]=el.value; EM.pg=0; renderGeral(); });
 document.addEventListener('click',e=>{ if(cur!=='end') return; const t=e.target;
  let b; if(b=t.closest('[data-emf]')){ EM.fonte=b.dataset.emf; EM.pg=0; renderGeral(); return; }
@@ -3659,7 +3675,7 @@ function bootEnd(){
   }).catch(e=>{console.warn('[giro]',e);window._giro=new Map();window._giroErro=true}).finally(()=>{if(cur==='end')renderGeral()});
  }
  const temGiro=!!window._giro;
- const todos=(D.sp_all&&D.sp_all.length?D.sp_all:D.sp);
+ const todosAll=(D.sp_all&&D.sp_all.length?D.sp_all:D.sp), emOn=emAtivo(), todos=emOn?todosAll.filter(emItemFn()):todosAll;
  const fxOf=n=>END_FX.find(f=>n>=f[2]&&n<=f[3])[0];
  // endereços (com os filtros gerais já aplicados)
  const A=new Map();
@@ -3674,8 +3690,8 @@ function bootEnd(){
  const itensF=endsF.flatMap(a=>a.its.filter(giroOk));
  const semEnd=todos.filter(r=>!r.l&&giroOk(r));
  // endereços por item (para achar itens espalhados)
- const danfesDe=new Map();((window._DFULL&&(window._DFULL.sp_all||window._DFULL.sp))||todos).forEach(r=>{const k=r.lj+'|'+r.c;(danfesDe.get(k)||danfesDe.set(k,[]).get(k)).push(r)});
- const locsDe=new Map();((window._DFULL&&(window._DFULL.sp_all||window._DFULL.sp))||todos).forEach(r=>{if(!r.l)return;const k=r.lj+'|'+r.c;if(!locsDe.has(k))locsDe.set(k,new Set());locsDe.get(k).add(r.l)});
+ const danfesDe=new Map();((window._DFULL&&(window._DFULL.sp_all||window._DFULL.sp))||todosAll).forEach(r=>{const k=r.lj+'|'+r.c;(danfesDe.get(k)||danfesDe.set(k,[]).get(k)).push(r)});
+ const locsDe=new Map();((window._DFULL&&(window._DFULL.sp_all||window._DFULL.sp))||todosAll).forEach(r=>{if(!r.l)return;const k=r.lj+'|'+r.c;if(!locsDe.has(k))locsDe.set(k,new Set());locsDe.get(k).add(r.l)});
  const nOut=r=>(locsDe.get(r.lj+'|'+r.c)||new Set()).size;
  // ── barra de filtros da aba ──
  const op=(v,l,s)=>`<option value="${esc(v)}"${s===v||_msOn(s,v)?' selected':''}>${esc(l)}</option>`;
@@ -3716,7 +3732,7 @@ function bootEnd(){
  const endDanfeHtml=r=>{ const x=endDanfe(r); return (x.erp?`<b>${esc(x.erp)}</b>`:'<span style="color:var(--bad)">sem locação</span>')+(x.wms.length?` <small style="color:var(--mu)">WMS: ${x.wms.map(esc).join(', ')}</small>`:''); };
  const endLink=e=>`<span data-endk="sel" data-endv="${esc(e)}" style="cursor:pointer;text-decoration:underline dotted;color:var(--yt)" title="Ver itens deste endereço">${esc(e)}</span>`;
  // ── painel do endereço selecionado / filtrado ──
- const mostraItens=EF.sel||GF.loc||EF.rua&&EF.prat||endsF.length<=15;
+ const mostraItens=EF.sel||GF.loc||EF.rua&&EF.prat||EM.ru||EM.pr||EM.ni||EM.ap||endsF.length<=15;
 
  // ── tabela única: itens dos endereços (ou os que mais vendem) + onde estão ──
  function unifHtml(){
@@ -3743,7 +3759,12 @@ function bootEnd(){
  const altoV=temGiro?itensF.filter(r=>giroDe(r)[0]>0).sort((a,b)=>giroDe(b)[0]-giroDe(a)[0]):[];
  const misturados=endsF.filter(a=>a.mar.size>=5).sort((a,b)=>b.mar.size-a.mar.size);
  const carregando=`<p style="color:var(--mu)">${window._giroErro?'Não foi possível carregar as vendas.':'Carregando vendas dos itens…'}</p>`;
- $('#ch').innerHTML=emHtml(todos)+(mostraItens?unifHtml():'')+
+ const _A0=new Map(); todosAll.forEach(r=>{ if(!r.l) return; let a=_A0.get(r.l); if(!a){ const p=parseLoc(r.l); a={e:r.l,rua:p.rua,prat:p.prat,its:[]}; _A0.set(r.l,a); } a.its.push(r); });
+ const _okA=new Set(); _A0.forEach(a=>{ a.fx=fxOf(a.its.length); if(passE(a)&&a.its.some(giroOk)) _okA.add(a.e); });
+ const _emRows=(nEF||GF.loc)?todosAll.filter(r=>r.l&&_okA.has(r.l)||!r.l&&!nEF):todosAll;
+ // filtros da barra (rua/prateleira/faixa/venda/endereço) → endereços do WMS: vale só a rua; os demais são do ERP e escondem o WMS
+ const _wok=(EF.prat||EF.fx||EF.giro||EF.sel)?(()=>false):(EF.rua?(x=>_mv(EF.rua,x.ru)):null);
+ $('#ch').innerHTML=emHtml(_emRows,_wok)+(mostraItens?unifHtml():'')+
   `<article class="pn"><h3>📦 Endereços por quantidade de itens</h3>${barras(porFx,'fx',EF.fx,'var(--y)',x=>`${N(x.v)} end. · ${N(x.it)} itens`)}</article>`+
   `<article class="pn"><h3>🏷️ Top 20 endereços com mais itens</h3>${barras(topE,'sel',EF.sel,'var(--bad)',x=>`${N(x.v)} itens · ${N(x.p)} pç`)}</article>`+
   `<article class="pn"><h3>🛣️ Itens por rua / área (top 25)</h3>${barras(ruasT,'rua',EF.rua,'var(--ok)',x=>`${N(x.v)} itens · ${N(x.e)} end.`)}</article>`+
