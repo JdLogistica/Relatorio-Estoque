@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261202-1733">
+<meta name="version" content="20261202-1735">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -3768,7 +3768,6 @@ function bootEnd(){
   `<article class="pn"><h3>📦 Endereços por quantidade de itens</h3>${barras(porFx,'fx',EF.fx,'var(--y)',x=>`${N(x.v)} end. · ${N(x.it)} itens`)}</article>`+
   `<article class="pn"><h3>🏷️ Top 20 endereços com mais itens</h3>${barras(topE,'sel',EF.sel,'var(--bad)',x=>`${N(x.v)} itens · ${N(x.p)} pç`)}</article>`+
   `<article class="pn"><h3>🛣️ Itens por rua / área (top 25)</h3>${barras(ruasT,'rua',EF.rua,'var(--ok)',x=>`${N(x.v)} itens · ${N(x.e)} end.`)}</article>`+
-  `<article class="pn"><h3>🗄️ Itens por prateleira (top 25)</h3>${barras(pratT,'prat',EF.prat,'var(--bl)',x=>`${N(x.v)} itens · ${N(x.e)} end.`)}</article>`+
   `<article class="pn w2"><h3>🔀 Itens em mais de um endereço <small style="font-weight:400;color:var(--mu)">— juntar num lugar só facilita a separação</small></h3>`+
    (()=>{ // uma linha por posição (Cód. Danfe); dados do produto agrupados à esquerda
      const G=espRows.map(x=>{ const all=(danfesDe.get(x.lj+'|'+x.c)||x.its).slice().sort((a,b)=>(b.s||0)-(a.s||0)); const sal=all.reduce((s,r)=>s+(r.s||0),0);
