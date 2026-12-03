@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261203-1352">
+<meta name="version" content="20261203-1738">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -7672,6 +7672,7 @@ const N=v=>Number(v).toLocaleString('pt-BR',{maximumFractionDigits:3});
 // Helper: renderBars com dados já agregados
 // ═══════════════════════════════════════════════════════
 function renderBarsRaw(data, el, {label='',fmt=v=>N(v),prefix='',color='var(--ok)',pct:showPct=false,acum=false,fk=null,sel=null}={}){
+  if(data) data=data.filter(x=>x&&x.v!=null&&!isNaN(x.v)&&Number(x.v)!==0); // valores vazios (faixas sem pedidos, sem valor) não aparecem
   if(!el||!data||data.length===0){if(el)el.innerHTML='<p style="color:var(--mu);text-align:center;padding:1rem">Sem dados</p>';return;}
   const max=Math.max(...data.map(x=>x.v||0))||1;
   const tot=data.reduce((s,x)=>s+(x.v||0),0)||1; let ac=0;
