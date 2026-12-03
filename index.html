@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261203-1133">
+<meta name="version" content="20261203-1352">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -416,6 +416,9 @@ td{padding:.48rem .75rem;border-top:1px solid var(--ln)}tr:hover td{background:v
 .imp-ult td{padding:.22rem .5rem;border-top:1px solid var(--bd)}
 .imp-ult td.dt{white-space:nowrap}.imp-ult td.nd{color:var(--mu)}
 .imp-ult .vel{color:var(--bad)}
+.imp-clr{flex:none;background:transparent;color:var(--bad);border:1px solid var(--bad);border-radius:6px;padding:.28rem .6rem;font-size:.74rem;font-weight:700;white-space:nowrap;cursor:pointer;font-family:inherit}
+.imp-clr:hover{background:var(--bad);color:#fff}
+.imp-clr:disabled{opacity:.5;pointer-events:none}
 .imp-card-btn{flex:none;background:var(--y);color:#0a0a0a;border-radius:6px;padding:.3rem .75rem;font-size:.78rem;font-weight:700;white-space:nowrap}
 .imp-footer{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}
 .imp-refresh-btn{margin-left:auto}
@@ -2030,11 +2033,41 @@ async function atualizarCarimbosImport(){
   }catch(e){}
   desenharCarimbosImport();
 }
+async function limparImport(id,btn){
+  const [fonte,loja]=IMP_CARDS[id]||[]; if(!fonte) return;
+  if(!(await checkImport())){ alert('Seu nível de acesso não permite limpar importações.'); return; }
+  const nomes={pedidos:'Pedidos',itens:'Itens dos pedidos',estoque:'Estoque ERP',neg:'Estoque negativo',compras:'Compras',ewms:'Estoque WMS',pwms:'Posições WMS',prodwms:'Produtividade WMS'};
+  let lojas=[loja];
+  if(loja==='*') lojas=[...new Set((window._IMPLOG||[]).filter(r=>/^pwms/.test(r.fonte)&&r.loja).map(r=>r.loja))];
+  const alvo=loja==='*'?(lojas.join(' e ')||'—'):(loja||'');
+  const r=_impGet(fonte,loja);
+  const det=r?'\n\nÚltima importação: '+_impFmt(r.importado_em)+(r.arquivo?'\nArquivo: '+r.arquivo:'')+(r.linhas!=null?'\nLinhas: '+Number(r.linhas).toLocaleString('pt-BR'):''):'';
+  if(loja==='*' && !lojas.length){ alert('Não há importação de Posições WMS registrada para limpar.'); return; }
+  if(!confirm('Limpar a importação "'+nomes[fonte]+'"'+(alvo?' — '+alvo:'')+'?\n\nOs dados dela deixam de aparecer no painel até você importar a planilha correta.'+det)) return;
+  btn.disabled=true; const t0=btn.textContent; btn.textContent='Limpando…';
+  try{
+    let tot=0;
+    for(const lj of lojas){
+      const {data,error}=await _sb.rpc('limpar_importacao',{p_fonte:fonte,p_loja:lj||''});
+      if(error) throw new Error(error.message);
+      tot+=Number((data||{}).apagados||0);
+    }
+    alert('Importação limpa ('+tot.toLocaleString('pt-BR')+' registros removidos). A página vai recarregar; depois é só importar a planilha correta.');
+    location.reload();
+  }catch(e){
+    console.error('[limparImport]',e); alert('Não foi possível limpar: '+e.message); btn.disabled=false; btn.textContent=t0;
+  }
+}
 function desenharCarimbosImport(){
   // 1) linha "Atualizado em …" dentro de cada card de importação
   Object.entries(IMP_CARDS).forEach(([id,[fonte,loja]])=>{
     const card=document.getElementById(id); if(!card) return;
     const box=card.querySelector('.imp-card-left > div'); if(!box) return;
+    if(fonte!=='erica' && !card.querySelector('.imp-clr')){
+      const b=document.createElement('button'); b.type='button'; b.className='imp-clr'; b.textContent='🗑 Limpar'; b.title='Apaga esta importação (para refazer se a planilha estava errada)';
+      b.onclick=ev=>{ ev.preventDefault(); ev.stopPropagation(); limparImport(id,b); };
+      const ib=card.querySelector('.imp-card-btn'); if(ib) card.insertBefore(b,ib); else card.appendChild(b);
+    }
     let el=box.querySelector('.imp-upd'); if(!el){ el=document.createElement('small'); el.className='imp-upd'; box.appendChild(el); }
     const r=_impGet(fonte,loja);
     el.className='imp-upd'+(r?'':' nd'); el.textContent=r?'🕒 Última atualização: '+_impFmt(r.importado_em)+' ('+_impAgo(r.importado_em)+')':'🕒 Sem registro de importação';
