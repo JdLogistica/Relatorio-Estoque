@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261203-1738">
+<meta name="version" content="20261203-1750">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -6131,12 +6131,61 @@ window._tarefasOp=()=>{ const sv={dt1:F.dt1,dt2:F.dt2,mes1:F.mes1,mes2:F.mes2}; 
   const wSep=new Set(W.filter(w=>w.tipo==='Separação'&&w.pedido_id).map(w=>String(w.pedido_id)));
   W.forEach(w=>{ if(!w.inicio||!w.pedido_id) return; const r=byId.get('LL|'+w.pedido_id); if(!r) return;
     const a=new Date(w.inicio), b=new Date(w.fim||w.inicio), dia=dI(a); if(isNaN(a)||!okD(dia)) return;
-    T.push({op:nz(w.operador)||'(sem operador)',loja:'LL',org:'WMS',tipo:w.tipo==='Separação'?'S':'C',ini:a,fim:b,dur:Math.max(0,(b-a)/60000),ped:String(w.pedido_id),pw:w.pedido_wms,cli:w.destinatario||r.cli||'',skus:w.skus!=null?+w.skus:null,qt:w.quantidade!=null?+w.quantidade:null,iniERP:!!w._iniERP,dia}); });
+    T.push({op:nz(w.operador)||'(sem operador)',loja:'LL',org:'WMS',tipo:w.tipo==='Separação'?'S':'C',ini:a,fim:b,dur:Math.max(0,(b-a)/60000),ped:String(w.pedido_id),pw:w.pedido_wms,cli:w.destinatario||r.cli||'',skus:w.skus!=null?+w.skus:null,qt:w.quantidade!=null?+w.quantidade:null,pos:w.posicao!=null?+w.posicao:null,cortes:w.cortes!=null?+w.cortes:null,iniERP:!!w._iniERP,dia}); });
   base.forEach(r=>{ if(r._soWms||!r.conf||!r.hr_sep_ini||!r.hr_sep_fim) return; if(r.loja==='LL'&&wSep.has(String(r.id))) return;
     const e=r._erp&&r._erp.hr_sep_ini?r._erp:r; const a=ts(e.dt_sep_ini||r.dia,e.hr_sep_ini), b=ts(e.dt_sep_fim||e.dt_sep_ini||r.dia,e.hr_sep_fim); if(!a||!b||b<a) return;
     const dia=dI(a); if(!okD(dia)) return;
     T.push({op:nz(r._erp&&r._erp.conf||r.conf),loja:r.loja,org:'ERP',tipo:'S',ini:a,fim:b,dur:(b-a)/60000,ped:String(r.id),cli:r.cli||'',skus:null,qt:null,dia}); });
   return T; };
+window._APV=window._APV||{v:'tmp'};
+window.renderApanhas=function(){
+  const el=document.getElementById('c-apanhas'); if(!el) return;
+  const esc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const n0=v=>Number(v).toLocaleString('pt-BR',{maximumFractionDigits:0}), n1=v=>Number(v).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
+  const ok=v=>v!=null&&isFinite(v);
+  const fT=m=>!ok(m)?'—':(m<1?Math.round(m*60)+'s':m<60?n1(m)+' min':Math.floor(m/60)+'h '+Math.round(m%60)+'min');
+  const dv=(a,b)=>b>0?a/b:null;
+  const V=window._APV.v;
+  const R=(window._tarefasOp?window._tarefasOp():[]).filter(t=>t.tipo==='S'&&t.org==='WMS'&&t.pos!=null);
+  const agg=rows=>{ const o={n:0,ped:new Set(),dias:new Set(),pos:0,qt:0,sk:0,cor:0,dur:0}; rows.forEach(t=>{ o.n++; o.ped.add(t.loja+'|'+t.ped); o.dias.add(t.dia); o.pos+=t.pos||0; o.qt+=t.qt||0; o.sk+=t.skus||0; o.cor+=t.cortes||0; o.dur+=Math.max(0,t.dur||0); });
+    o.P=o.ped.size; o.D=o.dias.size; o.tPed=dv(o.dur,o.n); o.tPos=dv(o.dur,o.pos); o.tIt=dv(o.dur,o.qt); o.tSku=dv(o.dur,o.sk); o.itPos=dv(o.qt,o.pos); o.itH=dv(o.qt,o.dur/60); o.pedH=dv(o.n,o.dur/60); o.posPed=dv(o.pos,o.n); o.pD=dv(o.P,o.D); o.itD=dv(o.qt,o.D); o.posD=dv(o.pos,o.D); return o; };
+  const btn=(k,t)=>`<button type="button" class="bt" onclick="window._APV.v='${k}';renderApanhas()" style="${V===k?'background:var(--y);color:#0a0a0a;border-color:var(--y);font-weight:700':''}">${t}</button>`;
+  const bar=`<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:.6rem">${btn('ped','📋 Pedidos')}${btn('tmp','⏱️ Tempo médio')}${btn('itn','📦 Itens')}</div>`;
+  if(!R.length){ el.innerHTML=bar+'<p class="mu2" style="padding:1rem">Sem separações do WMS (LL) com apanhas nos filtros atuais.</p>'; return; }
+  const by={}; R.forEach(t=>{ (by[t.op]=by[t.op]||[]).push(t); });
+  const ops=Object.entries(by).map(([op,rows])=>({op,a:agg(rows)}));
+  const G=agg(R);
+  const kp=(t,v,s)=>`<div class="k" style="min-width:8rem"><small>${t}</small><b>${v}</b>${s?`<small style="color:var(--mu)">${s}</small>`:''}</div>`;
+  const C={
+    ped:{k:[['Pedidos',n0(G.P),'separados no período'],['Apanhas',n0(G.pos),'idas a endereços'],['Apanhas por pedido',ok(G.posPed)?n1(G.posPed):'—',''],['Pedidos por hora',ok(G.pedH)?n1(G.pedH):'—','tempo de separação']],
+      h:['Separador','Pedidos','Dias','Pedidos/dia','Apanhas','Apanhas/pedido','Pedidos/h','Cortes'],
+      r:a=>[n0(a.P),n0(a.D),ok(a.pD)?n1(a.pD):'—',n0(a.pos),ok(a.posPed)?n1(a.posPed):'—',ok(a.pedH)?n1(a.pedH):'—',n0(a.cor)],
+      m:a=>a.pos, mf:v=>n0(v)+' apanhas', mt:'Apanhas por separador (quantas vezes foi ao endereço)', d:a=>a.pos, df:v=>n0(v)+' apanhas', dt:'Apanhas por dia'},
+    tmp:{k:[['Tempo por pedido',fT(G.tPed),''],['Tempo por apanha',fT(G.tPos),'ida ao endereço'],['Tempo por item',fT(G.tIt),''],['Tempo por SKU',fT(G.tSku),'']],
+      h:['Separador','Tempo/pedido','Tempo/apanha','Tempo/item','Tempo/SKU','Tempo total'],
+      r:a=>[fT(a.tPed),fT(a.tPos),fT(a.tIt),fT(a.tSku),fT(a.dur)],
+      m:a=>a.tIt, mf:v=>fT(v)+' / item', mt:'Tempo médio por item, por separador', d:a=>a.tIt, df:v=>fT(v)+' / item', dt:'Tempo médio por item, por dia'},
+    itn:{k:[['Itens',n0(G.qt),'peças separadas'],['SKUs',n0(G.sk),''],['Itens por apanha',ok(G.itPos)?n1(G.itPos):'—',''],['Itens por hora',ok(G.itH)?n1(G.itH):'—','tempo de separação']],
+      h:['Separador','Itens','SKUs','Apanhas','Itens/apanha','Itens/h','Itens/dia','Cortes'],
+      r:a=>[n0(a.qt),n0(a.sk),n0(a.pos),ok(a.itPos)?n1(a.itPos):'—',ok(a.itH)?n1(a.itH):'—',ok(a.itD)?n0(a.itD):'—',n0(a.cor)],
+      m:a=>a.qt, mf:v=>n0(v)+' itens', mt:'Itens separados por separador', d:a=>a.qt, df:v=>n0(v)+' itens', dt:'Itens separados por dia'}
+  }[V];
+  const sortAsc=V==='tmp';
+  const lin=ops.slice().sort((x,y)=>{ const a=C.m(x.a),b=C.m(y.a); if(!ok(a)) return 1; if(!ok(b)) return -1; return sortAsc?a-b:b-a; });
+  const tb=`<div class="tw"><table class="ped-tb"><thead><tr>${C.h.map((h,i)=>`<th${i?' style="text-align:right"':''}>${h}</th>`).join('')}</tr></thead><tbody>`+
+    lin.map(x=>`<tr><td><b>${esc(x.op)}</b></td>${C.r(x.a).map(c=>`<td style="text-align:right">${c}</td>`).join('')}</tr>`).join('')+
+    `<tr style="font-weight:700"><td>Total / média</td>${C.r(G).map(c=>`<td style="text-align:right">${c}</td>`).join('')}</tr></tbody></table></div>`;
+  const hid='c-apv-b1', hid2='c-apv-b2';
+  el.innerHTML=bar+`<div class="kp" style="display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:.6rem">${C.k.map(k=>kp(k[0],k[1],k[2])).join('')}</div>`+tb+
+    `<h4 style="margin:.9rem 0 .3rem;font-size:.82rem">${C.mt}</h4><div id="${hid}"></div>`+
+    `<h4 style="margin:.9rem 0 .3rem;font-size:.82rem">${C.dt} <small style="font-weight:400;color:var(--mu)">(últimos 30 dias com separação)</small></h4><div id="${hid2}"></div>`+
+    `<p style="font-size:.72rem;color:var(--mu);margin-top:.6rem">Só separações do WMS (LL) ligadas a um pedido do ERP. <b>Apanha</b> = ida a um endereço (coluna Posição do WMS). O tempo vem do início e do fim de cada separação.</p>`;
+  const rb=window.renderBarsRaw; if(!rb) return;
+  rb(lin.map(x=>({k:x.op,v:C.m(x.a)})).filter(x=>ok(x.v)),document.getElementById(hid),{fmt:C.mf,color:'var(--y)'});
+  const byD={}; R.forEach(t=>{ (byD[t.dia]=byD[t.dia]||[]).push(t); });
+  const dd=Object.keys(byD).sort().slice(-30).map(d=>({k:(window._dsem?window._dsem(d)+' ':'')+d.slice(8)+'/'+d.slice(5,7)+'/'+d.slice(2,4),v:C.d(agg(byD[d]))}));
+  rb(dd,document.getElementById(hid2),{fmt:C.df,color:'var(--ac,var(--y))'});
+};
 window._diaIr=d=>{ F.dt1=F.dt2=d||''; if(d){ F.mes1=F.mes2=''; } tPage=0; window._rerenderP&&window._rerenderP(); };
 window._diaNavHtml=()=>{ const cur=F.dt1&&F.dt1===F.dt2?F.dt1:''; const ds=window._diasNav(); const i=cur?ds.indexOf(cur):-1;
   const fd=d=>(window._dsem?window._dsem(d)+' ':'')+d.slice(8)+'/'+d.slice(5,7)+'/'+d.slice(0,4);
@@ -6910,7 +6959,7 @@ function render(){
   }
   // ── Tempos tab ──────────────────────────────────────────
   if(cur==='tempos'){ buildTmFilters(); const _sv={mes1:F.mes1,mes2:F.mes2,dt1:F.dt1,dt2:F.dt2}; const _diaUnico=F.dt1&&F.dt1===F.dt2;
-    if(_diaUnico){F.dt1=F.dt2='';} const rsEv=filtered(); Object.assign(F,_sv); renderTemposTab(rs,rsEv); renderItemPanel(rs); try{ renderRace(rsEv); }catch(e){ console.warn('[race]',e); }
+    if(_diaUnico){F.dt1=F.dt2='';} const rsEv=filtered(); Object.assign(F,_sv); renderTemposTab(rs,rsEv); renderItemPanel(rs); try{ window.renderApanhas&&window.renderApanhas(); }catch(e){ console.warn('[apanhas]',e); } try{ renderRace(rsEv); }catch(e){ console.warn('[race]',e); }
     const _per=(F.mes1||F.mes2||F.dt1||F.dt2)?'(período filtrado'+(F.mes1&&F.mes1===F.mes2?': '+F.mes1.slice(5)+'/'+F.mes1.slice(0,4):'')+')':null;
     const p1=document.getElementById('tm-per1'),p2=document.getElementById('tm-per2');
     if(p1)p1.textContent=_per?_per.replace(')',' · até 60 dias)'):'(últimos 60 dias)'; if(p2)p2.textContent=_per?_per.replace(')',' · até 200 com separação)'):'(últimos 200 com separação)'; }
@@ -7512,6 +7561,7 @@ async function go(tab){
         `<article class="pn"><h3>📊 Lead Total <small>Emissão → Fim sep.</small></h3><div id="c-tm-lead-hist"></div></article>`+
       `</div>`+
       `<article class="pn w2" id="prod-ind"><h3>📈 Produtividade, separação, conferência e ociosidade por operador <small style="font-weight:400;color:var(--mu)">(LT: ERP · LL: WMS · jornada a partir das 08:00)</small></h3><div id="c-prod-ind"><p class="mu2" style="padding:1rem">Carregando…</p></div></article>`+
+      `<article class="pn w2" id="apanhas"><h3>👣 Apanhas por separador <small style="font-weight:400;color:var(--mu)">(idas ao endereço · tempo médio · itens · WMS LL)</small></h3><div id="c-apanhas"></div></article>`+
       `<article class="pn w2" id="race"><h3>🏁 Ranking evolutivo dos separadores <small style="font-weight:400;color:var(--mu)">(pedidos por separador, dia a dia · segue os filtros do painel)</small></h3><div id="c-race"><p class="mu2" style="padding:1rem">Carregando…</p></div></article>`+
       `<article class="pn w2"><h3>🔧 T2 (Separação) médio por separador/conferente <small style="font-weight:400;color:var(--mu)">(pela data de emissão do pedido)</small></h3><div id="c-tm-conf-t2"></div></article>`+
       `<article class="pn w2"><h3>👤 Lead Total médio por vendedor</h3><div id="c-tm-vend-lead"></div></article>`+
