@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261202-1741">
+<meta name="version" content="20261203-1133">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -2341,6 +2341,10 @@ async function importarItens(input, lojaHint){
       if(st) st.textContent='Enviando... '+ok+'/'+valid.length;
     }
     if(lbl) lbl.className='imp-card done';
+    // linhas antigas que sobraram de pedidos que agora têm menos itens não podem aparecer: vale o que está no arquivo
+    { const cnt={}; valid.forEach(x=>{cnt[x.pedido_id]=(cnt[x.pedido_id]||0)+1;});
+      const ids=Object.keys(cnt).map(Number), qs=ids.map(k=>cnt[k]);
+      const {error:e3}=await _sb.rpc('limpar_itens_excedentes',{p_loja:loja,p_pedidos:ids,p_qtd:qs}); if(e3) console.warn('[limpar_itens_excedentes]',e3); }
     { const {error:e2}=await _sb.rpc('sincronizar_atuais',{p_loja:loja,p_lote:null}); if(e2) console.warn('[sincronizar_atuais]',e2); }
     registrarImport('itens',loja,file.name,valid.length); window._ITG=null; window._itgLoad=null;
     if(st){st.textContent=valid.length+' itens sincronizados!';st.className='imp-status ok';}
