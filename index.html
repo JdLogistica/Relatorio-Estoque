@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261207-1335">
+<meta name="version" content="20261207-1347">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1011,7 +1011,7 @@ table th.r button,table th[style*="text-align:right"] button{justify-content:cen
     <button class="back-btn" onclick="openSection('home')">← Voltar</button>
   </div>
   <main class="wrap" id="p-app" hidden>
-    <div id="hist-toggle-bar" style="display:none;align-items:center;gap:.5rem;margin-bottom:.5rem;flex-wrap:wrap"><span style="font-size:.78rem;color:var(--mu);font-weight:600">Visualização:</span><button class="hist-tog hist-tog-on" data-hm="mes">Mensal</button><button class="hist-tog" data-hm="dia">Diário</button><span id="hist-dow"></span></div>
+    <div id="hist-toggle-bar" style="display:none;align-items:center;gap:.5rem;margin-bottom:.5rem;flex-wrap:wrap"><span style="font-size:.78rem;color:var(--mu);font-weight:600">Visualização:</span><button class="hist-tog hist-tog-on" data-hm="mes">Mensal</button><button class="hist-tog" data-hm="dia">Diário</button></div>
     <section id="pv-fb" class="tmfb" aria-label="Filtros"></section>
     <section class="kp" id="p-kp" aria-live="polite"></section>
     <section class="cg" id="cg"></section>
@@ -6491,7 +6491,6 @@ document.addEventListener('click',e=>{ const b=e.target.closest('.hdow'); if(!b)
   if(!v) F.dow=''; else { const cur=F.dow?String(F.dow).split(MS_SEP):[]; const i=cur.indexOf(v); if(i>=0) cur.splice(i,1); else cur.push(v); F.dow=cur.sort((a,b)=>ord.indexOf(a)-ord.indexOf(b)).join(MS_SEP); }
   tPage=0; try{ buildSidebarFilters(); }catch(_){} render(); });
 function renderHist(rs,el){
-  { const h=document.getElementById('hist-dow'); if(h) h.innerHTML=histDowHtml(); }
   // Sync toggle bar active state
   document.querySelectorAll('.hist-tog').forEach(b=>{
     b.classList.toggle('hist-tog-on', b.dataset.hm===histMode);
@@ -6760,6 +6759,7 @@ function renderHist(rs,el){
 
   const toggleHtmlMes=`<div style="display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:.35rem;align-items:center"><span style="font-size:.78rem;color:var(--mu);font-weight:600">Visualização:</span><button class="hist-tog hist-tog-on" data-hm="mes">Mensal</button><button class="hist-tog" data-hm="dia">Diário</button>${histDowHtml()}</div>`;
   el.innerHTML=
+    `<div style="display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:.35rem;align-items:center">${histDowHtml().replace('margin-left:.4rem','')}</div>`+
     `<div class="area-chart" style="position:relative;margin:0 -2rem;overflow:visible;margin-top:.2rem">${svgStr}<div class="area-tooltip" id="area-tip" style="position:absolute;display:none;z-index:20"></div></div>`+
     `<div class="hlgd" style="margin-top:.5rem">${avisoAtual}<span style="color:var(--yt)">— Total</span><span style="color:var(--bl)">- - LL</span><span class="up">▲ crescimento</span><span class="dn">▼ queda</span><span class="mu2" style="font-size:.7rem">clique no ponto para filtrar</span></div>`;
   document.querySelectorAll('.hist-tog').forEach(b=>b.addEventListener('click',()=>{histMode=b.dataset.hm;renderHist(rs,el);}));
