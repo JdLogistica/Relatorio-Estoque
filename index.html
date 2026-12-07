@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261207-1107">
+<meta name="version" content="20261207-1327">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -3069,7 +3069,7 @@ const S={};Object.keys(TB).forEach(k=>S[k]={q:'',sel:{},so:null,pg:0});
 S.dv.so=['v',-1]; // Divergências: maior valor primeiro (a curva 80/20 depende dessa ordem)
 // ── Filtros gerais: Visão geral e Controle de Estoque ─────────────────────────
 // Filtros gerais da seção Estoque: valem para TODAS as abas (tabelas, KPIs e gráficos)
-const GF={lj:'',cod:'',desc:'',m:'',loc:'',lc:'',pr:'',dp:''}; // dp = período escolhido no histórico de divergências (AAAA-MM ou AAAA-MM-DD)
+const GF={lj:'',cod:'',desc:'',m:'',loc:'',lc:'',pr:'',dp:'',dow:''}; // dp = período escolhido no histórico de divergências (AAAA-MM ou AAAA-MM-DD)
 const GF_TABKEY={m:'m',lj:'lj',lc:'lc'}; // chaves de gráfico que viram filtro geral ao clicar
 const KIND={inv:'inv',sp:'est',sl:'est',dv:'dv'};
 const gfKeyOf=k=>Object.keys(GF_TABKEY).find(g=>GF_TABKEY[g]===k);
@@ -3086,6 +3086,7 @@ function gfPass(r,kind,...ex){
  if(on('desc')){if(!_gfM('desc')(kind==='inv'?r.p:r.d))return false}
  if(on('m')&&kind!=='inv'&&!_mv(GF.m,r.m||''))return false;
  if(on('dp')&&kind==='dv'&&!String(r.dia||'').startsWith(GF.dp))return false;
+ if(on('dow')&&kind==='dv'&&r.dia&&!_mv(GF.dow,window._dsem(r.dia)))return false;
  if(on('lj')&&(kind!=='dv'||r.lj)){const lj=kind==='inv'?String(r.r||'').slice(0,2).toUpperCase():r.lj;if(!_mv(GF.lj,lj))return false}
  if(kind==='est'){
   const l=String(r.l||'');
@@ -3126,6 +3127,7 @@ function buildFiltrosGerais(){
   `<label class="fl">Marca<select class="gsel" data-k="m">${op('','Todas',GF.m)}${marcas.map(m=>op(m,m,GF.m)).join('')}</select></label>`+
   `<label class="fl">Locação<input class="gin" data-k="loc" data-ac="gf-loc" type="search" placeholder="Ex.: LT1E" value="${esc(GF.loc)}"><datalist id="gf-locs">${locs.map(l=>`<option value="${esc(l)}">`).join('')}</datalist></label>`+
   `<label class="fl">Com/sem locação<select class="gsel" data-k="lc">${op('','Todas',GF.lc)}${op('Com locação','Com locação',GF.lc)}${op('Sem locação','Sem locação',GF.lc)}</select></label>`+
+  `<label class="fl">Dia da semana (divergências)<select class="gsel" data-k="dow">${op('','Todos',GF.dow)}${[['seg','Segunda'],['ter','Terça'],['qua','Quarta'],['qui','Quinta'],['sex','Sexta'],['sáb','Sábado'],['dom','Domingo']].map(([v,l])=>op(v,l,GF.dow)).join('')}</select></label>`+
   `<label class="fl">Preço<select class="gsel" data-k="pr">${op('','Todos',GF.pr)}${op('Com preço','Com preço',GF.pr)}${op('Sem preço','Sem preço',GF.pr)}</select></label>`+
   `<div class="fa"><button id="gclr" class="bt" type="button"></button></div>`;
  gfBtn();
@@ -5792,6 +5794,7 @@ function buildSidebarFilters(){
     `<label class="dt-lbl">De<input type="date" id="fdt1" value="${F.dt1}" class="dt-inp"></label>`+
     `<label class="dt-lbl">Até<input type="date" id="fdt2" value="${F.dt2}" class="dt-inp"></label>`+
     `</div></div>`+
+    `<label class="fl">Dia da semana<select id="fdow"><option value="">Todos</option>${[['seg','Segunda'],['ter','Terça'],['qua','Quarta'],['qui','Quinta'],['sex','Sexta'],['sáb','Sábado'],['dom','Domingo']].map(([v,l])=>`<option value="${v}"${F.dow===v||_msOn(F.dow,v)?' selected':''}>${l}</option>`).join('')}</select></label>`+
     `<label class="fl">Vendedor<select id="fvend"><option value="">Todos</option>${uniq('vend').map(v=>`<option${F.vend===v||_msOn(F.vend,v)?' selected':''}>${esc(v)}</option>`).join('')}</select></label>`+
     `<label class="fl">Tipo de entrega<select id="ftp2"><option value="">Todos</option>${['RETIRA','BALCÃO','ENTREGA','TRANSPORTADORA','NÃO SEPARAR'].map(v=>`<option${F.tp2===v||_msOn(F.tp2,v)?' selected':''}>${esc(v)}</option>`).join('')}</select></label>`+
     `<label class="fl">Situação<select id="fsit"><option value="">Todas</option>${uniq('sit').map(v=>`<option${F.sit===v||_msOn(F.sit,v)?' selected':''}>${esc(v)}</option>`).join('')}</select></label>`+
@@ -6191,8 +6194,8 @@ window._acProv['p-q']=()=>{ const o=window._acProv['p-cli']().map(x=>({v:x.v,s:'
 const _acProd=()=>{ if(!_estoque){ if(!window._acEstLoad){ window._acEstLoad=carregarEstoqueSupa().then(e=>{ _estoque=_estoque||e; if(_AC.inp&&/p-i/.test(_AC.inp.dataset.ac||'')){ _AC.L=_acFonte(_AC.inp); _acShow(); } }).catch(()=>{ window._acEstLoad=null; }); } return []; } return _estoque; };
 window._acProv['p-icod']=()=>{ const o=[]; _acProd().forEach(r=>{ o.push({v:r.cod_marca||r.cod,s:(r.descricao||'')+' · '+r.loja}); if(r.cod_marca&&r.cod!==r.cod_marca) o.push({v:r.cod,s:'Cód. Danfe · '+(r.descricao||'')}); }); return o; };
 window._acProv['p-idesc']=()=>{ const m=new Map(); _acProd().forEach(r=>{ if(r.descricao) m.set(r.descricao,(m.get(r.descricao)||0)+1); }); return [...m].map(([d,n])=>({v:d,s:n>1?n+' cadastros':''})); };
-window._tarefasOp=()=>{ const sv={dt1:F.dt1,dt2:F.dt2,mes1:F.mes1,mes2:F.mes2}; F.dt1=F.dt2=F.mes1=F.mes2=''; let base=[]; try{ base=filtered(); }finally{ Object.assign(F,sv); }
-  const okD=d=>(!F.mes1||d.slice(0,7)>=F.mes1)&&(!F.mes2||d.slice(0,7)<=F.mes2)&&(!F.dt1||d>=F.dt1)&&(!F.dt2||d<=F.dt2);
+window._tarefasOp=()=>{ const sv={dt1:F.dt1,dt2:F.dt2,mes1:F.mes1,mes2:F.mes2,dow:F.dow}; F.dt1=F.dt2=F.mes1=F.mes2=F.dow=''; let base=[]; try{ base=filtered(); }finally{ Object.assign(F,sv); }
+  const okD=d=>(!F.mes1||d.slice(0,7)>=F.mes1)&&(!F.mes2||d.slice(0,7)<=F.mes2)&&(!F.dt1||d>=F.dt1)&&(!F.dt2||d<=F.dt2)&&(!F.dow||_mv(F.dow,window._dsem(d)));
   const dI=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   const ts=(d,h)=>d&&h?new Date(String(d).slice(0,10)+'T'+String(h).slice(0,5)+':00'):null;
   const nz=v=>String(v||'').trim().toUpperCase();
@@ -7051,7 +7054,7 @@ window._rerenderP=()=>{ const a=window._ancora; go(cur); _restauraAncora(a); };
 // ERROS DE SEPARAÇÃO — registro (pedido → item → quantidade → separador → conferente) + dashboard gerencial
 // Tabela do banco: erros_separacao (leitura: usuários autorizados · inclusão: usuário autorizado · editar/excluir: administrador)
 // ═══════════════════════════════════════════════════════
-const ES={vista:'reg',F:{de:'',ate:'',loja:'',sep:'',conf:'',tipo:''},rows:null,load:null,erro:'',ped:null,itens:[],sel:null,ops:null,admin:null,nome:'',email:'',msg:'',busy:false};
+const ES={vista:'reg',F:{de:'',ate:'',loja:'',sep:'',conf:'',tipo:'',dow:''},rows:null,load:null,erro:'',ped:null,itens:[],sel:null,ops:null,admin:null,nome:'',email:'',msg:'',busy:false};
 const T_MENOS='Quantidade a menos (faltou peça)', T_MAIS='Quantidade a mais (sobrou peça)';
 const ES_TIPOS=[T_MENOS,T_MAIS,'Item trocado (produto errado)','Item avariado','Outro'];
 const _eh=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -7144,7 +7147,7 @@ async function esSalvar(){
 }
 function esFiltrados(skip){
   const F=ES.F; const R=(ES.rows||[]);
-  return R.filter(r=>(!F.de||r.data_erro>=F.de)&&(!F.ate||r.data_erro<=F.ate)&&(!F.loja||r.loja===F.loja)&&(skip==='sep'||!F.sep||r.separador===F.sep)&&(skip==='conf'||!F.conf||r.conferente===F.conf)&&(!F.tipo||(r.tipo_erro||'Não informado')===F.tipo));
+  return R.filter(r=>(!F.de||r.data_erro>=F.de)&&(!F.ate||r.data_erro<=F.ate)&&(!F.loja||r.loja===F.loja)&&(!F.dow||_mv(F.dow,window._dsem(r.data_erro)))&&(skip==='sep'||!F.sep||r.separador===F.sep)&&(skip==='conf'||!F.conf||r.conferente===F.conf)&&(!F.tipo||(r.tipo_erro||'Não informado')===F.tipo));
 }
 function esFiltroHtml(){
   const R=ES.rows||[], F=ES.F, op=(v,l,s)=>`<option value="${_eh(v)}"${s===v?' selected':''}>${_eh(l)}</option>`;
@@ -7155,6 +7158,7 @@ function esFiltroHtml(){
    `<label class="fl">De<input class="gin es-f" data-k="de" type="date" value="${_eh(F.de)}"></label><label class="fl">Até<input class="gin es-f" data-k="ate" type="date" value="${_eh(F.ate)}"></label>`+
    `<div class="fl"><span>Período</span><div style="display:flex;gap:.25rem">${pre('7','7 dias')}${pre('30','30 dias')}${pre('mes','Mês atual')}${pre('','Tudo')}</div></div>`+
    `<label class="fl">Filial<select class="gin es-f es-sel" data-k="loja">${op('','Todas',F.loja)}${op('LT','LT',F.loja)}${op('LL','LL',F.loja)}</select></label>`+
+   `<label class="fl">Dia da semana<select class="gin es-f es-sel" data-k="dow">${op('','Todos',F.dow)}${[['seg','Segunda'],['ter','Terça'],['qua','Quarta'],['qui','Quinta'],['sex','Sexta'],['sáb','Sábado'],['dom','Domingo']].map(([v,l])=>op(v,l,F.dow)).join('')}</select></label>`+
    `<label class="fl">Separador<select class="gin es-f es-sel" data-k="sep">${op('','Todos',F.sep)}${un('separador').map(x=>op(x,x,F.sep)).join('')}</select></label>`+
    `<label class="fl">Conferente<select class="gin es-f es-sel" data-k="conf">${op('','Todos',F.conf)}${un('conferente').map(x=>op(x,x,F.conf)).join('')}</select></label>`+
    `<label class="fl">Tipo de erro<select class="gin es-f es-sel" data-k="tipo">${op('','Todos',F.tipo)}${tipos.map(x=>op(x,x,F.tipo)).join('')}</select></label></section>`;
@@ -7224,9 +7228,10 @@ function esDesenhaDados(){
   // ── dashboard ──
   const nR=R.length, pcs=R.reduce((a,r)=>a+(Number(r.qtde_errada)||0),0), val=R.reduce((a,r)=>a+(Number(r.valor_erro)||0),0), peds=new Set(R.map(r=>r.loja+'|'+r.pedido_id)).size;
   // volume de pedidos do mesmo recorte (base para a taxa de erro): pedidos emitidos no período, não cancelados
-  const volBase=(rows||[]).filter(r=>!r.canc&&(!F.de||r.dia>=F.de)&&(!F.ate||r.dia<=F.ate)&&(!F.loja||r.loja===F.loja)&&(!F.sep||_eNome(r.conf)===F.sep));
+  const _dwOk=d=>!F.dow||_mv(F.dow,window._dsem(d));
+  const volBase=(rows||[]).filter(r=>!r.canc&&(!F.de||r.dia>=F.de)&&(!F.ate||r.dia<=F.ate)&&_dwOk(r.dia)&&(!F.loja||r.loja===F.loja)&&(!F.sep||_eNome(r.conf)===F.sep));
   const nPed=volBase.length, taxa=nPed?peds/nPed*1000:null;
-  const nPedTot=(rows||[]).filter(r=>(!F.de||r.dia>=F.de)&&(!F.ate||r.dia<=F.ate)&&(!F.loja||r.loja===F.loja)&&(!F.sep||_eNome(r.conf)===F.sep)).length; // total de pedidos (como no card Total de pedidos: inclui cancelados e só no WMS)
+  const nPedTot=(rows||[]).filter(r=>(!F.de||r.dia>=F.de)&&(!F.ate||r.dia<=F.ate)&&_dwOk(r.dia)&&(!F.loja||r.loja===F.loja)&&(!F.sep||_eNome(r.conf)===F.sep)).length; // total de pedidos (como no card Total de pedidos: inclui cancelados e só no WMS)
   // período anterior de mesmo tamanho (variação)
   let varTxt='';
   if(F.de&&F.ate){ const d0=new Date(F.de),d1=new Date(F.ate),dias=Math.round((d1-d0)/864e5)+1, aF=new Date(d0-dias*864e5).toLocaleDateString('sv-SE'), aT=new Date(d0-864e5).toLocaleDateString('sv-SE');
@@ -7236,10 +7241,10 @@ function esDesenhaDados(){
   // % de erros em 4 modos: numerador = erros do recorte; base = pedidos emitidos no mesmo recorte (função base_erros_periodo, no banco)
   const baseKey=[F.de||'',F.ate||'',F.loja||'',F.sep||''].join('|'); ES.base=ES.base||{}; const bB=ES.base[baseKey];
   if(!bB){ ES.base[baseKey]='...'; _sb.rpc('base_erros_periodo',{p_ini:F.de||null,p_fim:F.ate||null,p_loja:F.loja||null,p_conf:F.sep||null}).then(({data,error})=>{ if(error) throw error; const r=(data&&data[0])||{}; ES.base[baseKey]={ped:Number(r.pedidos)||0,lin:Number(r.linhas)||0,pec:Number(r.pecas)||0,val:Number(r.valor)||0}; if(cur==='erros'&&ES.vista==='dash') esDesenhaDados(); }).catch(e=>{ console.warn('[erros: base]',e); ES.base[baseKey]={erro:1}; if(cur==='erros'&&ES.vista==='dash') esDesenhaDados(); }); }
-  const nLin=new Set(R.map(r=>r.loja+'|'+r.pedido_id+'|'+r.seq)).size, bOk=bB&&typeof bB==='object'&&!bB.erro;
+  const nLin=new Set(R.map(r=>r.loja+'|'+r.pedido_id+'|'+r.seq)).size, bOk=bB&&typeof bB==='object'&&!bB.erro&&!F.dow;
   const pc2=(a,b)=>b>0?_en(a/b*100,2)+'%':'—';
   const tx=[['Por pedidos',peds,nPedTot,_en,'pedidos com erro ÷ total de pedidos do período'],['Por itens',nLin,bOk?bB.lin:0,_en,'itens (linhas) com erro ÷ itens dos pedidos'],['Por valor',val,bOk?bB.val:0,_eMoeda,'valor dos erros ÷ valor dos pedidos'],['Por peças',pcs,bOk?bB.pec:0,v=>_en(v,0),'peças erradas ÷ peças dos pedidos']];
-  const taxasH=`<article class="pn w2" id="es-taxas"><h3>📐 Percentual de erros de separação <small style="font-weight:400;color:var(--mu)">— ${F.de||F.ate?'no período':'todo o histórico'} · 4 formas de medir</small></h3><section class="kp">${tx.map(([l,a,b,f,d])=>`<div class="k"><span>${l}</span><b>${bOk?pc2(a,b):(bB&&bB.erro?'—':'…')}</b><small>${bOk?f(a)+' de '+f(b)+' · ':''}${d}</small></div>`).join('')}</section></article>`;
+  const taxasH=`<article class="pn w2" id="es-taxas"><h3>📐 Percentual de erros de separação <small style="font-weight:400;color:var(--mu)">— ${F.de||F.ate?'no período':'todo o histórico'} · 4 formas de medir</small></h3><section class="kp">${tx.map(([l,a,b,f,d])=>{ const ok=l==='Por pedidos'?(bOk||!!F.dow):bOk; return `<div class="k"><span>${l}</span><b>${ok?pc2(a,b):(F.dow||(bB&&bB.erro)?'—':'…')}</b><small>${ok?f(a)+' de '+f(b)+' · ':''}${F.dow&&!ok?'indisponível com filtro de dia da semana':d}</small></div>`; }).join('')}</section></article>`;
   const bySep=esGrp(R,r=>r.separador), byConf=esGrp(R,r=>r.conferente), byTipo=esGrp(R,r=>r.tipo_erro||'Não informado'), byMarca=esGrp(R,r=>String(r.marca||'').replace(/\s+\d+\s*$/,'').trim()), byLj=esGrp(R,r=>r.loja);
   const byProd=(()=>{ const m=new Map(); R.forEach(r=>{ const k=r.loja+'|'+r.cod_produto; const o=m.get(k)||{k:r.cod_produto,d:r.descricao,n:0,q:0,v:0,seps:new Set()}; o.n++; o.q+=Number(r.qtde_errada)||0; o.v+=Number(r.valor_erro)||0; o.seps.add(r.separador); m.set(k,o); }); return [...m.values()].sort((a,b)=>b.n-a.n||b.q-a.q); })();
   const dowN=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'], dow=dowN.map((l,i)=>[l,R.filter(r=>new Date(r.data_erro+'T12:00:00').getDay()===i).length]);
@@ -7251,7 +7256,7 @@ function esDesenhaDados(){
   const evL=[...ev.keys()].sort(), mxE=Math.max(1,...evL.map(k=>ev.get(k).n));
   const svg=evL.length?esVbars(evL.map(k=>{ const o=ev.get(k); const lab=modo==='mês'?k.slice(5)+'/'+k.slice(2,4):_eDm(k).slice(0,5); return [lab,o.n,(modo==='semana'?'semana de '+_eDm(k):modo==='mês'?k:_eDm(k))+': '+o.n+' erro(s) · '+_eMoeda(o.v)]; }),'var(--y)'):'<p style="color:var(--mu);font-size:.85rem">Sem dados no período.</p>';
   // ranking de separadores com taxa por volume
-  const volSep=new Map(); (rows||[]).filter(r=>!r.canc&&(!F.de||r.dia>=F.de)&&(!F.ate||r.dia<=F.ate)&&(!F.loja||r.loja===F.loja)).forEach(r=>{ const k=_eNome(r.conf); if(k) volSep.set(k,(volSep.get(k)||0)+1); });
+  const volSep=new Map(); (rows||[]).filter(r=>!r.canc&&(!F.de||r.dia>=F.de)&&(!F.ate||r.dia<=F.ate)&&_dwOk(r.dia)&&(!F.loja||r.loja===F.loja)).forEach(r=>{ const k=_eNome(r.conf); if(k) volSep.set(k,(volSep.get(k)||0)+1); });
   const tabSep=`<div class="tw" style="max-height:340px;overflow:auto"><table class="ped-tb"><thead><tr><th>Separador</th><th style="text-align:right">Erros</th><th style="text-align:right">Peças</th><th style="text-align:right">Valor</th><th style="text-align:right">Pedidos separados</th><th style="text-align:right">Erros por 1.000 pedidos</th><th style="text-align:right">% dos erros</th></tr></thead><tbody>${bySep.map(o=>{ const v=volSep.get(o.k)||0; return `<tr><td><b>${_eh(o.k)}</b></td><td style="text-align:right">${_en(o.n)}</td><td style="text-align:right">${_en(o.q,2)}</td><td style="text-align:right">${_eMoeda(o.v)}</td><td style="text-align:right">${v?_en(v):'—'}</td><td style="text-align:right">${v?'<b>'+_en(o.peds.size/v*1000,1)+'</b>':'—'}</td><td style="text-align:right">${_en(o.n/nR*100,1)}%</td></tr>`; }).join('')}</tbody></table></div><p style="font-size:.72rem;color:var(--mu);margin:.4rem 0 0">Pedidos separados = pedidos do período em que o ERP lista a pessoa como separador (pode divergir do WMS na LL).</p>`;
   // leitura gerencial automática
   const ins=[]; if(nR){
@@ -7709,6 +7714,7 @@ document.addEventListener('input',e=>{
   else if(id==='fdt2'){F.dt2=e.target.value;tPage=0;buildSidebarFilters();render();}
   /* mes picker handled via click delegation */
   else if(id==='fvend'){F.vend=e.target.value;tPage=0;render()}
+  else if(id==='fdow'){F.dow=e.target.value;tPage=0;render()}
   else if(id==='ftp2'){F.tp2=e.target.value;tPage=0;render()}
   else if(id==='fsit'){F.sit=e.target.value;tPage=0;render()}
   else if(id==='furg'){F.urg=e.target.value;tPage=0;render()}
@@ -8284,7 +8290,7 @@ function renderOciosidade(){
   const hh=m=>m==null?'—':String(Math.floor(m/60)).padStart(2,'0')+':'+String(Math.round(m%60)).padStart(2,'0');
   const med=a=>{if(!a.length)return null;const s=a.slice().sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2;};
   const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
-  const okDia=d=>(!F.mes1||d.slice(0,7)>=F.mes1)&&(!F.mes2||d.slice(0,7)<=F.mes2)&&(!F.dt1||d>=F.dt1)&&(!F.dt2||d<=F.dt2);
+  const okDia=d=>(!F.mes1||d.slice(0,7)>=F.mes1)&&(!F.mes2||d.slice(0,7)<=F.mes2)&&(!F.dt1||d>=F.dt1)&&(!F.dt2||d<=F.dt2)&&(!F.dow||_mv(F.dow,window._dsem(d)));
   const ts=(d,h)=>d&&h?new Date(d+'T'+String(h).slice(0,5)+':00'):null;
   // tarefas: a mesma lista de todos os quadros por operador (dia em que a tarefa foi feita; WMS quando há, senão ERP)
   const T=(window._tarefasOp?window._tarefasOp():[]).map(t=>({op:t.op,loja:t.loja,tipo:t.tipo,ini:t.ini,fim:t.fim,dur:t.dur,ped:t.ped}));
@@ -8381,7 +8387,7 @@ function renderProdInd(rsF){
   const dIso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   const mDia=d=>d.getHours()*60+d.getMinutes()+d.getSeconds()/60;
   const ts=(d,h)=>d&&h?new Date(String(d).slice(0,10)+'T'+String(h).slice(0,5)+':00'):null;
-  const okDia=d=>(!F.mes1||d.slice(0,7)>=F.mes1)&&(!F.mes2||d.slice(0,7)<=F.mes2)&&(!F.dt1||d>=F.dt1)&&(!F.dt2||d<=F.dt2);
+  const okDia=d=>(!F.mes1||d.slice(0,7)>=F.mes1)&&(!F.mes2||d.slice(0,7)<=F.mes2)&&(!F.dt1||d>=F.dt1)&&(!F.dt2||d<=F.dt2)&&(!F.dow||_mv(F.dow,window._dsem(d)));
   // tarefas — a mesma lista de todos os quadros por operador (dia em que a tarefa foi feita; WMS quando há, senão ERP)
   const T=[]; let abertos=0; const ltIds=[];
   (window._tarefasOp?window._tarefasOp():[]).forEach(t0=>{ if(t0.dur>LIM){abertos++;return;}
