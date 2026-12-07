@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261207-1327">
+<meta name="version" content="20261207-1335">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -340,7 +340,10 @@ td{padding:.48rem .75rem;border-top:1px solid var(--ln)}tr:hover td{background:v
 .dia-kpi b{display:block;font-size:1.3rem;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
 /* mes picker calendar */
 .hist-tog{background:var(--s2);border:1px solid var(--bd);border-radius:6px;padding:.22rem .65rem;font-size:.75rem;font-weight:700;color:var(--mu);cursor:pointer;transition:all .12s}
-.hist-tog:hover{border-color:var(--y);color:var(--tx)}
+.hist-tog:hover,.hdow:hover{border-color:var(--y);color:var(--tx)}
+.hdow{background:var(--s2);border:1px solid var(--bd);border-radius:6px;padding:.22rem .55rem;font-size:.75rem;font-weight:700;color:var(--mu);cursor:pointer;transition:all .12s}
+.hdow.hist-tog-on{background:var(--y);color:#000;border-color:var(--y)}
+.hdow-bar{display:inline-flex;gap:.3rem;align-items:center;flex-wrap:wrap}
 .hist-tog-on{background:var(--y);color:#000;border-color:var(--y)}
 .dt-range-wrap{display:grid;gap:.3rem;width:100%}
 .dt-lbl{display:flex;align-items:center;gap:.4rem;font-size:.72rem;color:var(--mu);font-weight:700;text-transform:uppercase}
@@ -1008,7 +1011,7 @@ table th.r button,table th[style*="text-align:right"] button{justify-content:cen
     <button class="back-btn" onclick="openSection('home')">← Voltar</button>
   </div>
   <main class="wrap" id="p-app" hidden>
-    <div id="hist-toggle-bar" style="display:none;align-items:center;gap:.5rem;margin-bottom:.5rem"><span style="font-size:.78rem;color:var(--mu);font-weight:600">Visualização:</span><button class="hist-tog hist-tog-on" data-hm="mes">Mensal</button><button class="hist-tog" data-hm="dia">Diário</button></div>
+    <div id="hist-toggle-bar" style="display:none;align-items:center;gap:.5rem;margin-bottom:.5rem;flex-wrap:wrap"><span style="font-size:.78rem;color:var(--mu);font-weight:600">Visualização:</span><button class="hist-tog hist-tog-on" data-hm="mes">Mensal</button><button class="hist-tog" data-hm="dia">Diário</button><span id="hist-dow"></span></div>
     <section id="pv-fb" class="tmfb" aria-label="Filtros"></section>
     <section class="kp" id="p-kp" aria-live="polite"></section>
     <section class="cg" id="cg"></section>
@@ -6271,7 +6274,7 @@ window._diaNavHtml=()=>{ const cur=F.dt1&&F.dt1===F.dt2?F.dt1:''; const ds=windo
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-dn]'); if(!b||b.disabled) return; window._diaIr(b.dataset.dn); });
 document.addEventListener('change',e=>{ const t=e.target.closest('[data-dn-inp]'); if(t) window._diaIr(t.value); });
 function renderHistDia(rs,el){
-  const toggleHtml=`<div style="display:flex;gap:.5rem;margin-bottom:.3rem;align-items:center"><span style="font-size:.78rem;color:var(--mu);font-weight:600">Visualização:</span><button class="hist-tog" data-hm="mes">Mensal</button><button class="hist-tog hist-tog-on" data-hm="dia">Diário</button></div>`;
+  const toggleHtml=`<div style="display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:.3rem;align-items:center"><span style="font-size:.78rem;color:var(--mu);font-weight:600">Visualização:</span><button class="hist-tog" data-hm="mes">Mensal</button><button class="hist-tog hist-tog-on" data-hm="dia">Diário</button>${histDowHtml()}</div>`;
   const g=new Map();
   rs.forEach(r=>{if(r.dia){if(!g.has(r.dia))g.set(r.dia,{LT:0,LL:0});g.get(r.dia)[r.loja]++}});
   if(!g.size){
@@ -6482,7 +6485,13 @@ function renderHistDia(rs,el){
   });
 }
 
+window.histDowHtml=()=>{ const sel=F.dow?String(F.dow).split(MS_SEP):[]; const D=[['seg','Seg'],['ter','Ter'],['qua','Qua'],['qui','Qui'],['sex','Sex'],['sáb','Sáb'],['dom','Dom']];
+  return `<span class="hdow-bar"><span style="font-size:.78rem;color:var(--mu);font-weight:600;margin-left:.4rem">Dia da semana:</span><button type="button" class="hdow${sel.length?'':' hist-tog-on'}" data-hdow="">Todos</button>`+D.map(([v,l])=>`<button type="button" class="hdow${sel.includes(v)?' hist-tog-on':''}" data-hdow="${v}">${l}</button>`).join('')+`</span>`; };
+document.addEventListener('click',e=>{ const b=e.target.closest('.hdow'); if(!b) return; const v=b.dataset.hdow; const ord=['seg','ter','qua','qui','sex','sáb','dom'];
+  if(!v) F.dow=''; else { const cur=F.dow?String(F.dow).split(MS_SEP):[]; const i=cur.indexOf(v); if(i>=0) cur.splice(i,1); else cur.push(v); F.dow=cur.sort((a,b)=>ord.indexOf(a)-ord.indexOf(b)).join(MS_SEP); }
+  tPage=0; try{ buildSidebarFilters(); }catch(_){} render(); });
 function renderHist(rs,el){
+  { const h=document.getElementById('hist-dow'); if(h) h.innerHTML=histDowHtml(); }
   // Sync toggle bar active state
   document.querySelectorAll('.hist-tog').forEach(b=>{
     b.classList.toggle('hist-tog-on', b.dataset.hm===histMode);
@@ -6749,7 +6758,7 @@ function renderHist(rs,el){
   const avisoAtual=mesAtualTot
     ?`<span style="display:inline-flex;align-items:center;gap:.3rem;background:var(--s2);border:1px solid var(--ok);border-radius:6px;padding:.2rem .55rem;font-size:.72rem;color:var(--ok);font-weight:700">● ${fmtMes(mesAtual)}: em andamento (hover para ver dados)</span>`:'';
 
-  const toggleHtmlMes=`<div style="display:flex;gap:.5rem;margin-bottom:.35rem;align-items:center"><span style="font-size:.78rem;color:var(--mu);font-weight:600">Visualização:</span><button class="hist-tog hist-tog-on" data-hm="mes">Mensal</button><button class="hist-tog" data-hm="dia">Diário</button></div>`;
+  const toggleHtmlMes=`<div style="display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:.35rem;align-items:center"><span style="font-size:.78rem;color:var(--mu);font-weight:600">Visualização:</span><button class="hist-tog hist-tog-on" data-hm="mes">Mensal</button><button class="hist-tog" data-hm="dia">Diário</button>${histDowHtml()}</div>`;
   el.innerHTML=
     `<div class="area-chart" style="position:relative;margin:0 -2rem;overflow:visible;margin-top:.2rem">${svgStr}<div class="area-tooltip" id="area-tip" style="position:absolute;display:none;z-index:20"></div></div>`+
     `<div class="hlgd" style="margin-top:.5rem">${avisoAtual}<span style="color:var(--yt)">— Total</span><span style="color:var(--bl)">- - LL</span><span class="up">▲ crescimento</span><span class="dn">▼ queda</span><span class="mu2" style="font-size:.7rem">clique no ponto para filtrar</span></div>`;
