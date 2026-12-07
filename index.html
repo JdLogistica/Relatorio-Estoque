@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261207-0806">
+<meta name="version" content="20261207-1107">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -4130,7 +4130,7 @@ function bootInvPlan(){
   kp.innerHTML='<span style="color:var(--mu);font-size:.85rem">Carregando posições…</span>'; ch.innerHTML='';
   carregarPosWms().then(()=>{ if(cur==='ipl') bootInvPlan(); }).catch(e=>{ ch.innerHTML=`<article class="pn w2"><p style="color:var(--bad)">Erro ao carregar as posições: ${esc(e.message||e)}</p></article>`; });
   return; }
- const hoje=iplIso(new Date()); if(!IPL.ini||IPL.ini<hoje) IPL.ini=iplAdd(hoje,1);
+ const hoje=iplIso(new Date()); if(!IPL.ini||(IPL.ini<hoje&&!((window._IPLA||{}).rows||[]).length)) IPL.ini=iplAdd(hoje,1);
  const P=window._PWMS, lojas=[...new Set([...P.cad.map(c=>c.loja),...P.est.map(r=>r.loja)])].filter(Boolean).sort();
  const _fx=l=>iplFonteDe(l), opLj=['LT','LL'].map(l=>{ const x=_fx(l); return `<option value="${l}"${IPL.lj===l?' selected':''}>${l}${x.temW?'':x.temE?' (locação do ERP)':' (sem posições importadas)'}</option>`; }).join('');
  const _fz=iplFonteDe(IPL.lj), opFo=`<label>Fonte das posições<select class="iplsel" data-ik="fonte"><option value="auto"${IPL.fonte==='auto'?' selected':''}>Automática (${_fz.f==='wms'?'WMS':'locação do ERP'})</option><option value="wms"${IPL.fonte==='wms'?' selected':''}${_fz.temW?'':' disabled'}>Posições do WMS</option><option value="erp"${IPL.fonte==='erp'?' selected':''}${_fz.temE?'':' disabled'}>Locação do ERP</option></select></label>`;
@@ -4157,8 +4157,10 @@ function bootInvPlan(){
      <label style="grid-column:span 2">Feriados / dias sem contagem<input class="iplin" data-ik="fer" type="text" value="${esc(IPL.fer)}" placeholder="2026-12-25, 2027-01-01"></label></div>
     <p class="mu2" style="font-size:.74rem;margin:.5rem 0 0">Os tempos são valores iniciais de referência de mercado para contagem com coletor; o ideal é medir em uma rua-piloto e corrigir aqui. O sistema já inclui a eficiência (pausas, deslocamento) e a recontagem das divergências.</p></details></article>
    ${dd.fonte==='erp'?`<article class="pn w2" style="margin-top:0"><p class="mu2" style="font-size:.78rem;margin:0">📌 <b>Fonte: locação do ERP (planilha de estoque ${esc(IPL.lj)}).</b> Regra aplicada: o número antes da letra é a <b>rua</b>, a letra é o <b>nível</b> e o número depois da letra é o <b>apto</b> (ex.: <b>7-C2</b> = rua 7, nível C, apto 2). Prefixos como P e LT ficam junto da rua (ex.: <b>P8-F7</b> = rua P8, nível F, apto 7). Endereços iguais contam uma vez; vazio = sem saldo positivo.${dd.semPad?` ${iplN(dd.semPad)} endereço(s) fora do padrão aparecem em “Sem padrão”.`:''}</p></article>`:''}
+   <article class="pn w2" id="ipl-and" style="margin-top:0"><h3>📍 Andamento da contagem <small style="font-weight:400;color:var(--mu)">— registre por dia quantas pessoas contaram e quantos endereços foram feitos; o prazo é recalculado com a produtividade real</small></h3>
+    <div id="ipl-af" class="ipl-f" style="align-items:end"></div><div id="ipl-and-res" style="margin-top:.7rem"><p class="mu2">Carregando…</p></div></article>
    <div id="ipl-res" style="display:contents"></div>`;
- iplCalc();
+ iplCalc(); iplAndForm(); iplAndLoad();
 }
 function iplCalc(){
  const dd=iplDados(IPL.lj), box=$('#ipl-res'); if(!dd||!box) return; iplHoras(dd);
@@ -4195,7 +4197,74 @@ function iplCalc(){
    <p class="mu2" style="font-size:.74rem;margin:.5rem 0 0">Sequência física por rua → ${dd.u2} → apto. Feriados e dias sem contagem entram em “Premissas”. A ordem dentro de cada rua pode ser ajustada pela operação sem mudar o prazo.</p></article>`:'')+
   `<article class="pn w2"><h3>✅ Melhores práticas de inventário geral</h3><details class="ipl-pm" open><summary>Ver / recolher</summary><ol class="ipl-bp">${IPL_PRATICAS.map(([t,d])=>`<li><b>${esc(t)}.</b> ${esc(d)}</li>`).join('')}</ol></details></article>`;
  window._iplPlano=plano; window._iplSc=scSel;
+ try{ iplAndRender(); }catch(e){ console.warn('[andamento]',e); }
 }
+// ── Andamento da contagem: dias já feitos (pessoas × endereços) → produtividade real e novo prazo ──
+window._IPLA=window._IPLA||{lj:null,rows:[],ok:false,err:'',edit:false};
+async function iplAndLoad(){
+ const A=window._IPLA, lj=IPL.lj;
+ try{ const {data,error}=await _sb.from('inventario_andamento').select('*').eq('loja',lj).order('dia',{ascending:true}); if(error) throw error;
+  if(IPL.lj!==lj) return; A.lj=lj; A.rows=(data||[]).map(r=>({dia:String(r.dia).slice(0,10),pessoas:Number(r.pessoas),enderecos:Number(r.enderecos),obs:r.obs||''})); A.ok=true; A.err=''; }
+ catch(e){ A.rows=[]; A.ok=false; A.err=e.message||String(e); }
+ if(cur!=='ipl') return;
+ const r0=A.rows[0]; if(r0&&IPL.ini!==r0.dia){ IPL.ini=r0.dia; iplSave(); const i=document.querySelector('.iplin[data-ik="ini"]'); if(i) i.value=r0.dia; iplCalc(); } else iplAndRender();
+ iplAndForm();
+}
+async function iplAndForm(){
+ const f=document.getElementById('ipl-af'); if(!f) return; const A=window._IPLA;
+ let ok=false; try{ ok=await checkEdit(); }catch(e){}
+ A.edit=ok;
+ if(!ok){ f.innerHTML='<p class="mu2" style="grid-column:1/-1;margin:0">Seu acesso é só de visualização: o registro do andamento é feito por quem tem permissão de edição.</p>'; return; }
+ const keep=['ia-dia','ia-pes','ia-end','ia-obs'].map(id=>(document.getElementById(id)||{}).value);
+ const ult=A.rows[A.rows.length-1];
+ f.innerHTML=`<label>Data<input id="ia-dia" type="date" value="${esc(keep[0]||iplIso(new Date()))}"></label>
+  <label>Pessoas que contaram<input id="ia-pes" type="number" min="0.5" step="0.5" value="${esc(keep[1]||(Number(IPL.atu)>0?IPL.atu:ult?ult.pessoas:''))}" placeholder="ex.: 2"></label>
+  <label>Endereços feitos no dia<input id="ia-end" type="number" min="0" step="1" value="${esc(keep[2]||'')}" placeholder="ex.: 120"></label>
+  <label style="grid-column:span 2">Observação (opcional)<input id="ia-obs" type="text" value="${esc(keep[3]||'')}" placeholder="ex.: chuva, falta de coletor…"></label>
+  <label><span>&nbsp;</span><button type="button" class="bt" id="ia-save" style="background:var(--y);color:#0a0a0a;border-color:var(--y);font-weight:700">💾 Salvar dia</button></label>`;
+}
+function iplAndRender(){
+ const box=document.getElementById('ipl-and-res'); if(!box) return; const A=window._IPLA;
+ if(!A.ok){ box.innerHTML=A.err?`<p class="mu2" style="color:var(--bad)">Não foi possível carregar o andamento: ${esc(A.err)}</p>`:'<p class="mu2">Carregando…</p>'; return; }
+ const dd=iplDados(IPL.lj); if(!dd) return; const rows=A.rows;
+ if(!rows.length){ box.innerHTML='<p class="mu2">Nenhum dia registrado ainda. Preencha acima o 1º dia (data, quantas pessoas contaram e quantos endereços foram feitos) para calcular a produtividade real e recalcular o prazo.</p>'; return; }
+ const fer=iplFer(), hoje=iplIso(new Date()), tot=dd.tot.end, esc2=esc;
+ const sumE=rows.reduce((a,r)=>a+r.enderecos,0), sumP=rows.reduce((a,r)=>a+r.pessoas,0), real=sumP>0?sumE/sumP:0;
+ const ult=rows[rows.length-1], team=Number(IPL.atu)>0?Number(IPL.atu):ult.pessoas, rest=Math.max(0,tot-sumE);
+ const nDias=rest>0&&real>0?Math.ceil(rest/(real*team)-1e-9):0;
+ const start=iplAdd(ult.dia,1)>hoje?iplAdd(ult.dia,1):hoje, cntD=nDias?iplUteis(start,nDias,fer):[], fimCnt=cntD.length?cntD[cntD.length-1]:ult.dia;
+ const fech=Math.max(0,Number(IPL.fech)||0), fecD=fech?iplUteis(iplAdd(fimCnt,1),fech,fer):[], fim=fecD.length?fecD[fecD.length-1]:fimCnt;
+ const lim=iplAdd(IPL.ini,(Number(IPL.prazo)||30)-1), atraso=iplDif(fim,lim);
+ let disp=0; for(let d=start;d<=lim;d=iplAdd(d,1)) if(iplUtil(d,fer)) disp++; disp-=fech;
+ const need=rest>0&&real>0&&disp>=1?Math.ceil(rest/(real*disp)-1e-9):null;
+ const pl=iplCen(dd,team), prev=pl?pl.endPD:null;
+ let ac=0; const lin=rows.map(r=>{ ac+=r.enderecos; return {...r,pp:r.pessoas>0?r.enderecos/r.pessoas:0,ac,pct:tot?Math.min(100,ac/tot*100):0}; });
+ const k=(l,v,s,c)=>`<div class="k"><span>${l}</span><b${c?` style="color:${c}"`:''}>${v}</b>${s?`<small>${s}</small>`:''}</div>`;
+ const st=rest<=0?'<span class="ipl-st ok">✅ contagem concluída</span>':(atraso<=0?`<span class="ipl-st ok">✅ dentro do prazo${atraso<0?' · folga de '+(-atraso)+' dia(s)':''}</span>`:`<span class="ipl-st bad">⛔ atrasa ${atraso} dia(s) além de ${iplFmtL(lim)}</span>`);
+ const cmp=prev?`${real>=prev?'+':''}${iplN((real/prev-1)*100,0)}% do previsto (${iplN(prev,1)})`:'';
+ const kp=k('✅ Endereços feitos',iplN(sumE),`${iplN(tot?sumE/tot*100:0,1)}% de ${iplN(tot)} · restam ${iplN(rest)}`)+
+  k('⚡ Produtividade real',iplN(real,1),`endereços por pessoa/dia · ${cmp||'em '+rows.length+' dia(s) registrado(s)'}`,prev?(real>=prev?'var(--ok)':'var(--bad)'):'')+
+  k('👥 Equipe na projeção',iplN(team,1),Number(IPL.atu)>0?'pessoas atuais informadas no plano':'pessoas do último dia registrado')+
+  k('🏁 Contagem termina',rest>0?iplFmt(fimCnt):'—',rest>0?`${iplN(nDias)} dia(s) útil(eis) a partir de ${iplFmt(start)}`:'concluída')+
+  k('📅 Projeto termina',iplFmt(fim),`com ${fech} dia(s) de fechamento · limite ${iplFmtL(lim)}`)+
+  k('🎯 Pessoas p/ cumprir o prazo',need==null?(rest>0?'—':'—'):iplN(need),need==null?(rest>0?'prazo já esgotado para a contagem':''):'mantendo a produtividade real');
+ const ed=A.edit;
+ box.innerHTML=`<div class="kp" style="display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:.4rem">${kp}</div><div style="margin:.3rem 0 .6rem">${st}</div>
+  <div class="tw" style="max-height:340px;overflow:auto"><table class="ped-tb"><thead><tr><th>Data</th><th style="text-align:right">Pessoas</th><th style="text-align:right">Endereços</th><th style="text-align:right">Por pessoa</th><th style="text-align:right">Acumulado</th><th style="text-align:right">% do total</th><th>Obs.</th>${ed?'<th></th>':''}</tr></thead><tbody>`+
+  lin.slice().reverse().map(r=>`<tr><td>${iplFmt(r.dia)}</td><td style="text-align:right">${iplN(r.pessoas,1)}</td><td style="text-align:right">${iplN(r.enderecos)}</td><td style="text-align:right;font-weight:700${prev?';color:'+(r.pp>=prev?'var(--ok)':'var(--bad)'):''}">${iplN(r.pp,1)}</td><td style="text-align:right">${iplN(r.ac)}</td><td style="text-align:right">${iplN(r.pct,1)}%</td><td>${esc(r.obs)}</td>${ed?`<td style="white-space:nowrap"><button type="button" class="bt" data-iaed="${r.dia}" title="Editar" style="padding:.1rem .45rem">✏️</button> <button type="button" class="bt" data-iadel="${r.dia}" title="Apagar" style="padding:.1rem .45rem">🗑</button></td>`:''}</tr>`).join('')+
+  `</tbody></table></div><p class="mu2" style="font-size:.74rem;margin:.5rem 0 0">Produtividade real = endereços feitos ÷ pessoas-dia registradas (todos os dias). Projeção: o que falta ÷ (produtividade real × equipe), só em dias úteis do calendário do plano. Verde/vermelho = acima/abaixo do ritmo previsto no plano para essa equipe.</p>`;
+}
+document.addEventListener('click',async e=>{ if(cur!=='ipl') return; const A=window._IPLA;
+ const ed=e.target.closest('[data-iaed]'); if(ed){ const r=A.rows.find(x=>x.dia===ed.dataset.iaed); if(!r) return; document.getElementById('ia-dia').value=r.dia; document.getElementById('ia-pes').value=r.pessoas; document.getElementById('ia-end').value=r.enderecos; document.getElementById('ia-obs').value=r.obs; document.getElementById('ia-end').focus(); return; }
+ const dl=e.target.closest('[data-iadel]'); if(dl){ const d=dl.dataset.iadel; if(!confirm('Apagar o registro do dia '+iplFmtL(d)+'?')) return;
+  const {error}=await _sb.from('inventario_andamento').delete().eq('loja',IPL.lj).eq('dia',d); if(error){ alert('Não foi possível apagar: '+error.message); return; } await iplAndLoad(); return; }
+ if(e.target.closest('#ia-save')){ const dia=document.getElementById('ia-dia').value, pes=Number(document.getElementById('ia-pes').value), end=Number(document.getElementById('ia-end').value), obs=document.getElementById('ia-obs').value.trim();
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(dia)) return alert('Informe a data.'); if(!(pes>0)) return alert('Informe quantas pessoas contaram (maior que zero).'); if(!(end>=0)||document.getElementById('ia-end').value==='') return alert('Informe quantos endereços foram feitos.');
+  const b=document.getElementById('ia-save'); b.disabled=true;
+  let em=''; try{ em=((await _sb.auth.getSession()).data.session||{}).user.email||''; }catch(x){}
+  const {error}=await _sb.from('inventario_andamento').upsert({loja:IPL.lj,dia,pessoas:pes,enderecos:Math.round(end),obs:obs||null,atualizado_por:em,atualizado_em:new Date().toISOString()},{onConflict:'loja,dia'});
+  b.disabled=false; if(error){ alert('Não foi possível salvar: '+error.message); return; }
+  ['ia-end','ia-obs'].forEach(id=>{ const x=document.getElementById(id); if(x) x.value=''; }); await iplAndLoad(); } });
 let _iplT=null;
 document.addEventListener('input',e=>{ const el=e.target.closest('.iplin'); if(!el||cur!=='ipl') return; clearTimeout(_iplT); _iplT=setTimeout(()=>{ IPL[el.dataset.ik]=el.type==='number'&&el.value!==''?Number(el.value):el.value; if(el.dataset.ik==='ini'&&!el.value) IPL.ini=''; iplSave(); iplCalc(); },300); });
 document.addEventListener('change',e=>{ const el=e.target.closest('.iplsel'); if(!el||cur!=='ipl') return; IPL[el.dataset.ik]=el.dataset.ik==='dsem'?Number(el.value):el.value; iplSave(); if(el.dataset.ik==='lj') _iplCache=null; bootInvPlan(); });
