@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261207-1347">
+<meta name="version" content="20261207-1553">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -6490,14 +6490,24 @@ window.histDowHtml=()=>{ const sel=F.dow?String(F.dow).split(MS_SEP):[]; const D
 document.addEventListener('click',e=>{ const b=e.target.closest('.hdow'); if(!b) return; const v=b.dataset.hdow; const ord=['seg','ter','qua','qui','sex','sáb','dom'];
   if(!v) F.dow=''; else { const cur=F.dow?String(F.dow).split(MS_SEP):[]; const i=cur.indexOf(v); if(i>=0) cur.splice(i,1); else cur.push(v); F.dow=cur.sort((a,b)=>ord.indexOf(a)-ord.indexOf(b)).join(MS_SEP); }
   tPage=0; try{ buildSidebarFilters(); }catch(_){} render(); });
+window._histMet='ped';
+window.histMetHtml=()=>{ const m=window._histMet||'ped'; const B=[['ped','Pedidos'],['itens','Itens'],['pecas','Peças'],['valor','Valor (R$)']];
+  return `<span class="hdow-bar"><span style="font-size:.78rem;color:var(--mu);font-weight:600;margin-left:.4rem">Medir por:</span>`+B.map(([v,l])=>`<button type="button" class="hdow${m===v?' hist-tog-on':''}" data-hmet="${v}">${l}</button>`).join('')+`</span>`; };
+window._ptiLoad=()=>{ if(window._PTI||window._PTIp) return window._PTIp; window._PTIp=_sb.rpc('pedidos_totais_itens').then(({data,error})=>{ if(error) throw error; const m=new Map(); (data||[]).forEach(a=>m.set(a[1]+'|'+a[0],[+a[2],+a[3],+a[4]])); window._PTI=m; }).catch(e=>{ console.warn('[totais por pedido]',e); window._PTIp=null; window._histMet='ped'; }).then(()=>{ try{ render(); }catch(_){} }); return window._PTIp; };
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-hmet]'); if(!b) return; window._histMet=b.dataset.hmet; if(window._histMet!=='ped') window._ptiLoad(); try{ render(); }catch(_){} });
 function renderHist(rs,el){
+  const _met=window._histMet||'ped', _pti=window._PTI;
+  if(_met!=='ped'&&!_pti){ window._ptiLoad(); el.innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:.35rem;align-items:center">${histDowHtml().replace('margin-left:.4rem','')}${histMetHtml()}</div><p class="mu2" style="padding:.8rem">Carregando itens e valores dos pedidos…</p>`; return; }
+  const _wt=r=>{ if(_met==='ped') return 1; const t=_pti.get(r.loja+'|'+r.id); return t?(_met==='itens'?t[0]:_met==='pecas'?t[1]:t[2]):0; };
+  const _S=a=>a.reduce((x,r)=>x+_wt(r),0);
+  const N=_met==='valor'?(v=>{ v=Number(v)||0; if(window._valHide) return 'R$ ••••'; const a=Math.abs(v); return a>=1e6?'R$ '+(v/1e6).toLocaleString('pt-BR',{maximumFractionDigits:2})+' mi':a>=1e3?'R$ '+(v/1e3).toLocaleString('pt-BR',{maximumFractionDigits:0})+' mil':'R$ '+v.toLocaleString('pt-BR',{maximumFractionDigits:0}); }):(v=>Number(v).toLocaleString('pt-BR',{maximumFractionDigits:0}));
   // Sync toggle bar active state
   document.querySelectorAll('.hist-tog').forEach(b=>{
     b.classList.toggle('hist-tog-on', b.dataset.hm===histMode);
   });
   if(histMode==='dia'){return renderHistDia(rs,el);}
   const g=new Map();
-  rs.forEach(r=>{if(r.mes){if(!g.has(r.mes))g.set(r.mes,{LT:0,LL:0});g.get(r.mes)[r.loja]++}});
+  rs.forEach(r=>{if(r.mes){if(!g.has(r.mes))g.set(r.mes,{LT:0,LL:0});g.get(r.mes)[r.loja]+=_wt(r)}});
   const meses=D.meses;
   if(!meses.length){el.innerHTML='<p class="mu2" style="padding:.5rem">Sem dados disponíveis.</p>';return}
 
@@ -6538,9 +6548,9 @@ function renderHist(rs,el){
       const rAt=rs.filter(r=>r.mes===mesAt);
       const rAn=rs.filter(r=>r.mes===mesAn);
       if(rAt.length>0&&rAn.length>0){
-        const tA=rAt.length,tB=rAn.length;
-        const ltA=rAt.filter(r=>r.loja==='LT').length,ltB=rAn.filter(r=>r.loja==='LT').length;
-        const llA=rAt.filter(r=>r.loja==='LL').length,llB=rAn.filter(r=>r.loja==='LL').length;
+        const tA=_S(rAt),tB=_S(rAn);
+        const ltA=_S(rAt.filter(r=>r.loja==='LT')),ltB=_S(rAn.filter(r=>r.loja==='LT'));
+        const llA=_S(rAt.filter(r=>r.loja==='LL')),llB=_S(rAn.filter(r=>r.loja==='LL'));
         if(tB>0){mmTot=(tA-tB)/tB*100;mmLT=ltB>0?(ltA-ltB)/ltB*100:null;mmLL=llB>0?(llA-llB)/llB*100:null;}
         mmLabel=`${fmtMesLabel(mesAt,1,null)} vs ${fmtMesLabel(mesAn,1,null)}`;
       }
@@ -6554,9 +6564,9 @@ function renderHist(rs,el){
         const diasAt=rAt.map(r=>+(r.dia||'').slice(8,10)||0);
         mmDia=Math.max(...diasAt);
         const rAnFilt=rAn.filter(r=>+(r.dia||'').slice(8,10)<=mmDia);
-        const tA=rAt.length,tB=rAnFilt.length;
-        const ltA=rAt.filter(r=>r.loja==='LT').length,ltB=rAnFilt.filter(r=>r.loja==='LT').length;
-        const llA=rAt.filter(r=>r.loja==='LL').length,llB=rAnFilt.filter(r=>r.loja==='LL').length;
+        const tA=_S(rAt),tB=_S(rAnFilt);
+        const ltA=_S(rAt.filter(r=>r.loja==='LT')),ltB=_S(rAnFilt.filter(r=>r.loja==='LT'));
+        const llA=_S(rAt.filter(r=>r.loja==='LL')),llB=_S(rAnFilt.filter(r=>r.loja==='LL'));
         const mn_at=MNMS2[+mesAt.slice(5,7)-1];
         const mn_an=MNMS2[+mesAn.slice(5,7)-1];
         if(tB>0){mmTot=(tA-tB)/tB*100;mmLT=ltB>0?(ltA-ltB)/ltB*100:null;mmLL=llB>0?(llA-llB)/llB*100:null;}
@@ -6598,9 +6608,9 @@ function renderHist(rs,el){
       const prevMes2=(ym)=>{const[y,m]=ym.split('-').map(Number);return m===1?`${y-1}-12`:`${y}-${String(m-1).padStart(2,'0')}`};
       mesAntRef=prevMes2(mesAtual);
       const rAnRef=rs.filter(r=>r.mes===mesAntRef&&+(r.dia||'').slice(8,10)<=mmDia);
-      refTot=rAnRef.length;
-      refLT=rAnRef.filter(r=>r.loja==='LT').length;
-      refLL=rAnRef.filter(r=>r.loja==='LL').length;
+      refTot=rAnRef.reduce((a,r)=>a+_wt(r),0);
+      refLT=rAnRef.filter(r=>r.loja==='LT').reduce((a,r)=>a+_wt(r),0);
+      refLL=rAnRef.filter(r=>r.loja==='LL').reduce((a,r)=>a+_wt(r),0);
     }catch(e){}
   }
 
@@ -6759,7 +6769,7 @@ function renderHist(rs,el){
 
   const toggleHtmlMes=`<div style="display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:.35rem;align-items:center"><span style="font-size:.78rem;color:var(--mu);font-weight:600">Visualização:</span><button class="hist-tog hist-tog-on" data-hm="mes">Mensal</button><button class="hist-tog" data-hm="dia">Diário</button>${histDowHtml()}</div>`;
   el.innerHTML=
-    `<div style="display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:.35rem;align-items:center">${histDowHtml().replace('margin-left:.4rem','')}</div>`+
+    `<div style="display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:.35rem;align-items:center">${histDowHtml().replace('margin-left:.4rem','')}${histMetHtml()}</div>`+
     `<div class="area-chart" style="position:relative;margin:0 -2rem;overflow:visible;margin-top:.2rem">${svgStr}<div class="area-tooltip" id="area-tip" style="position:absolute;display:none;z-index:20"></div></div>`+
     `<div class="hlgd" style="margin-top:.5rem">${avisoAtual}<span style="color:var(--yt)">— Total</span><span style="color:var(--bl)">- - LL</span><span class="up">▲ crescimento</span><span class="dn">▼ queda</span><span class="mu2" style="font-size:.7rem">clique no ponto para filtrar</span></div>`;
   document.querySelectorAll('.hist-tog').forEach(b=>b.addEventListener('click',()=>{histMode=b.dataset.hm;renderHist(rs,el);}));
