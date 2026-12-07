@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261203-1750">
+<meta name="version" content="20261207-0806">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -7563,7 +7563,7 @@ async function go(tab){
       `<article class="pn w2" id="prod-ind"><h3>📈 Produtividade, separação, conferência e ociosidade por operador <small style="font-weight:400;color:var(--mu)">(LT: ERP · LL: WMS · jornada a partir das 08:00)</small></h3><div id="c-prod-ind"><p class="mu2" style="padding:1rem">Carregando…</p></div></article>`+
       `<article class="pn w2" id="apanhas"><h3>👣 Apanhas por separador <small style="font-weight:400;color:var(--mu)">(idas ao endereço · tempo médio · itens · WMS LL)</small></h3><div id="c-apanhas"></div></article>`+
       `<article class="pn w2" id="race"><h3>🏁 Ranking evolutivo dos separadores <small style="font-weight:400;color:var(--mu)">(pedidos por separador, dia a dia · segue os filtros do painel)</small></h3><div id="c-race"><p class="mu2" style="padding:1rem">Carregando…</p></div></article>`+
-      `<article class="pn w2"><h3>🔧 T2 (Separação) médio por separador/conferente <small style="font-weight:400;color:var(--mu)">(pela data de emissão do pedido)</small></h3><div id="c-tm-conf-t2"></div></article>`+
+      `<article class="pn w2"><h3>🔧 T2 (Separação) médio por separador/conferente · 🎯 meta ≤ 15 min <small style="font-weight:400;color:var(--mu)">(pela data de emissão do pedido)</small></h3><div id="c-tm-conf-t2"></div></article>`+
       `<article class="pn w2"><h3>👤 Lead Total médio por vendedor</h3><div id="c-tm-vend-lead"></div></article>`+
       `<article class="pn w2"><h3>🔧 T1 e T2 médios por vendedor</h3><div id="c-tm-vend-t1t2"></div></article>`+
       `<article class="pn w2"><h3>📅 T1 e T2 médios por dia <small id="tm-per1" style="font-weight:400;color:var(--mu)">(últimos 60 dias)</small></h3><div id="c-tm-dia-t1t2"></div></article>`+
@@ -7757,6 +7757,7 @@ function parseDur(dt1, hr1, dt2, hr2){
   }catch(e){return null;}
 }
 
+const META_SEP=15; // meta de tempo de separação (min): média mensal de cada separador deve ficar ≤ 15
 function fmtMin(m){
   if(m===null||m===undefined) return '—';
   if(m<60) return m+'min';
@@ -7977,7 +7978,7 @@ function renderTemposTab(rs,rsEvol){
       vT2.forEach(r=>{const c=r.conf||'(sem conferente)';if(!byC[c])byC[c]={sum:0,cnt:0,p:[]};byC[c].sum+=r._t2;byC[c].cnt++;byC[c].p.push(r._t2);});
       const cData=Object.entries(byC).map(([k,o])=>{
         const p=o.p.slice().sort((a,b2)=>a-b2);
-        return {k,v:Math.round(o.sum/o.cnt),med:med(p),p90:pct90(p),cnt:o.cnt};
+        return {k,v:Math.round(o.sum/o.cnt),sum:o.sum,med:med(p),p90:pct90(p),cnt:o.cnt};
       }).sort((a,b2)=>a.v-b2.v);
       const _pTot=vT2.length;
       const html=`<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.82rem">`+
@@ -7996,12 +7997,31 @@ function renderTemposTab(rs,rsEvol){
             `<td style="text-align:center;padding:.3rem .5rem;color:var(--mu)">${N2(r.cnt)}</td>`+
             `<td style="text-align:center;padding:.3rem .5rem;font-weight:600">${_pctTm(r.cnt,_pTot)}</td>`+
             `<td style="text-align:center;padding:.3rem .5rem">${_rkCell(cData.map(x=>x.cnt),i)}</td>`+
-            `<td style="text-align:center;padding:.3rem .5rem;font-weight:700;color:var(--ok)">${fmtMin(r.v)}</td>`+
+            `<td style="text-align:center;padding:.3rem .5rem;font-weight:700;color:${r.sum/r.cnt<=META_SEP?'var(--ok)':'var(--bad)'}" title="Meta de separação: até ${META_SEP} min">${fmtMin(r.v)}</td>`+
             `<td style="text-align:center;padding:.3rem .5rem">${fmtMin(r.med)}</td>`+
             `<td style="text-align:center;padding:.3rem .5rem;color:var(--bad)">${fmtMin(r.p90)}</td>`+
           `</tr>`
         ).join('')+
-        `</tbody></table></div>`;
+        `</tbody></table></div>`+
+        (()=>{ // meta: média mensal de separação por separador (≤ META_SEP min = verde, acima = vermelho)
+          const mesDe=r=>r.mes||String(r.dia||'').slice(0,7);
+          const M={}, meses=new Set();
+          vT2.forEach(r=>{ const c=r.conf||'(sem conferente)', m=mesDe(r); if(!/^\d{4}-\d{2}$/.test(m)) return; meses.add(m); ((M[c]=M[c]||{})[m]=M[c][m]||{s:0,n:0}); M[c][m].s+=r._t2; M[c][m].n++; });
+          const ms=[...meses].sort(); if(!ms.length) return '';
+          const nm=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'], lb=m=>nm[+m.slice(5)-1]+'/'+m.slice(2,4);
+          const cor=v=>v<=META_SEP?'var(--ok)':'var(--bad)', ico=v=>v<=META_SEP?'🟢':'🔴';
+          const nomes=Object.keys(M).sort((a,b2)=>a.localeCompare(b2));
+          const ult=ms[ms.length-1];
+          const dentro=nomes.filter(n=>M[n][ult]&&M[n][ult].s/M[n][ult].n<=META_SEP).length, com=nomes.filter(n=>M[n][ult]).length;
+          const th='style="text-align:center;padding:.35rem .5rem;border-bottom:1px solid var(--bd)"';
+          return `<h4 style="margin:1rem 0 .3rem;font-size:.85rem">🎯 Meta de separação: média mensal de até ${META_SEP} min por separador</h4>`+
+            `<p style="font-size:.76rem;color:var(--mu);margin:0 0 .5rem">🟢 dentro da meta (≤ ${META_SEP} min) · 🔴 acima da meta · mês mais recente (${lb(ult)}): <b>${dentro} de ${com}</b> separadores dentro da meta</p>`+
+            `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.82rem"><thead><tr><th style="text-align:left;padding:.35rem .5rem;border-bottom:1px solid var(--bd)">Separador</th>`+
+            ms.map(m=>`<th ${th}>${lb(m)}</th>`).join('')+`</tr></thead><tbody>`+
+            nomes.map((n,i)=>`<tr style="background:${i%2?'transparent':'color-mix(in srgb,var(--bd) 20%,transparent)'}"><td style="padding:.3rem .5rem;font-weight:600">${n}</td>`+
+              ms.map(m=>{ const o=M[n][m]; if(!o) return `<td style="text-align:center;padding:.3rem .5rem;color:var(--mu)">—</td>`; const v=o.s/o.n;
+                return `<td style="text-align:center;padding:.3rem .5rem;font-weight:700;color:${cor(v)}" title="${N2(o.n)} pedidos · média ${v.toFixed(1).replace('.',',')} min · meta ${META_SEP} min">${ico(v)} ${fmtMin(Math.round(v))}</td>`; }).join('')+`</tr>`).join('')+
+            `</tbody></table></div>`; })();
       confT2.innerHTML=html;
     } else noData(confT2);
 
