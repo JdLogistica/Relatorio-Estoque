@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261207-1556">
+<meta name="version" content="20261207-1733">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -3294,7 +3294,7 @@ function overview(){
   :[['Estoque WMS','—',GF.lj?'a filial '+GF.lj+' não tem WMS':'sem dados do WMS importados']];
  $('#e-kp').innerHTML=kpiHtml([...kE,...kW,['Itens sem preço',N(eSemCu),'custo zerado (estoques)'],['Saldo sem locação',N(D.sl.length),'itens (estoques)'],['Itens com saldo negativo',N((D.neg||[]).length),N(Math.abs(sum(D.neg||[],'s')))+' peças · '+BRL(Math.abs((D.neg||[]).reduce((x,r)=>x+r.s*r.cu,0)))+' · relatório do ERP'],['Valor em divergência',BRL(sum(D.dv,'v')),N(D.dv.length)+' itens · relatório ERICA']]);
  // ── Dashboard Itens sem preço ───────────────────────────────
- const sp=D.sp;
+ const sp=D.sp; window._spSemPreco=sp.filter(r=>!(r.cu>0));
  const spSaldo=sum(sp,'s'),spSemLoc=sp.filter(r=>!r.l).length,spSemCv=sp.filter(r=>!r.cv).length;
  const spPctLoc=sp.length?Math.round(spSemLoc/sp.length*100):0,spPctCv=sp.length?Math.round(spSemCv/sp.length*100):0;
  // Top 5 marcas
@@ -3315,7 +3315,7 @@ function overview(){
   `<article class="pn" style="grid-column:1/-1;border-left:4px solid var(--ok)">
    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-bottom:.75rem">
     <h3 style="margin:0">📦 Dashboard — Estoques</h3>
-    <button class="bt" data-go="sp" style="font-size:.8rem">Ver análise completa →</button>
+    <span style="display:flex;gap:.4rem;flex-wrap:wrap"><button class="bt" id="sp-xl" type="button" style="font-size:.8rem">⬇ Itens sem preço (Excel)</button><button class="bt" data-go="sp" style="font-size:.8rem">Ver análise completa →</button></span>
    </div>
    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.6rem;margin-bottom:1rem">
     <div class="k"><span>Total de itens</span><b>${N(sp.length)}</b><small>${N(new Set(sp.map(r=>r.c)).size)} códigos únicos</small></div>
@@ -5471,6 +5471,11 @@ function painelPedParados(P){
   }).join('');
   return cab+`<div class="tw" style="max-height:420px;overflow:auto"><table class="ped-tb"><thead><tr><th>Pedido</th><th>Filial</th><th>Cliente</th><th>Situação</th><th>Emissão</th><th style="text-align:center">Dias parado</th><th>Itens em falta · situação da compra</th><th>Liberação prevista</th></tr></thead><tbody>${rows}</tbody></table></div><p style="font-size:.72rem;color:var(--mu);margin:.4rem 0 0">${_nf(P.length)} pedido(s) parado(s)${P.length>300?' · mostrando os 300 mais críticos':''} · ordem: sem compra → compra não cobre → mais dias parado.</p></article>`;
 }
+document.addEventListener('click',e=>{ if(!e.target.closest('#sp-xl')) return;
+  const L=(window._spSemPreco||[]).slice().sort((x,y)=>(y.s||0)-(x.s||0)), q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const H=['Filial','Código','Cód. Danfe (LL/LT)','Cód. WMS','Descrição','Marca','Locação','Saldo ERP','Saldo WMS','Posição WMS'];
+  const csv=[H.map(q).join(';'),...L.map(r=>[r.lj,r.c,r.r,r.cw,r.d,r.m,r.l,r.s,r.wq,r.wp].map(q).join(';'))].join('\r\n');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'})); a.download='itens-sem-preco.csv'; a.click(); URL.revokeObjectURL(a.href); });
 document.addEventListener('click',e=>{ if(!e.target.closest('#neg-csv')) return;
   const R=window._negR||[]; const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   const lin=R.map(r=>[r.lj,r.r,r.c,r.d,r.m,r.s,Math.abs(r.s),(r.pa||[]).map(p=>'#'+p.pedido_id).join(' '),r.cp.q,r.cp.L.map(x=>'#'+x.pedido+' '+(x.fornecedor||'')+' '+x.qtde+'pç '+_dm2(x.dt_entrega)).join(' | '),r.cp.st,r.cp.falta,r.cp.cobreEm?_dm2(r.cp.cobreEm):''].map(q).join(';'));
