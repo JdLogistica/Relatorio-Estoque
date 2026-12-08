@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261208-0910">
+<meta name="version" content="20261208-1713">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -2993,6 +2993,42 @@ function renderItensTab(dash){
   }
 }
 
+
+// ═══════════════════════════════════════════════════════
+// ESTOQUE UNIFICADO (ERP × WMS): uma linha por item × locação.
+// Locação do ERP e posição do WMS lado a lado; item com 2+ locações ganha mais linhas
+// (cada saldo aparece uma única vez, então as somas nunca contam em dobro).
+// ═══════════════════════════════════════════════════════
+function unificarEstoque(D){
+  const SW=window._SW, grupos=new Map(), ordem=[];
+  const ruaDe=l=>{ const m=String(l||'').match(/^([^-\s]+)-/); return m?m[1]:'Sem cadastro'; };
+  (D.sp||[]).forEach(r=>{ const k=_swKey(r.lj,r.r); let g=grupos.get(k);
+    if(!g){ g={k,lj:r.lj,ref:r.r,c:r.c,d:r.d,m:r.m,cu:r.cu||0,cv:r.cv,erp:[]}; grupos.set(k,g); ordem.push(g); }
+    g.erp.push({l:r.l||'',s:Number(r.s)||0}); if(!g.cu&&r.cu) g.cu=r.cu; if(!g.cv&&r.cv) g.cv=r.cv; if(!g.m&&r.m) g.m=r.m; if(!g.d&&r.d) g.d=r.d; });
+  (D.wmsOnly||[]).forEach(r=>{ const k=_swKey(r.lj,r.r); if(grupos.has(k)) return;
+    const g={k,lj:r.lj,ref:r.r,c:r.c,d:r.d,m:r.m,cu:0,cv:'',erp:[],soWms:true}; grupos.set(k,g); ordem.push(g); });
+  ordem.sort((a,b)=>String(a.lj).localeCompare(b.lj)||String(a.m||'~').localeCompare(String(b.m||'~'),'pt-BR')||String(a.ref).localeCompare(String(b.ref),'pt-BR',{numeric:true}));
+  const out=[];
+  ordem.forEach(g=>{
+    const temW=!!(SW&&SW.lojas.has(g.lj)), o=temW?SW.map.get(g.k):null;
+    const wl=o&&o.pl?[...o.pl].filter(([,q])=>q!==0).sort((a,b)=>b[1]-a[1]):[];
+    const tl=g.erp.reduce((a,e)=>a+e.s,0), tq=o?o.q:0;
+    const st=!temW?'Sem dados do WMS':tq>0&&tl<=0?WX[4]:tq<=0&&tl>0?WX[3]:tq===tl?WX[0]:tq>tl?WX[1]:WX[2];
+    const eLocs=new Set(g.erp.map(e=>e.l).filter(Boolean)), hl=eLocs.size>0, hw=wl.length>0;
+    const lcu=hl&&hw?'ERP e WMS':hl?'Só ERP':hw?'Só WMS':'Sem locação';
+    const nl=Math.max(eLocs.size,wl.length), n=Math.max(g.erp.length,wl.length,1), cu=g.cu||0;
+    const fs=tl===0?'0':tl===1?'1':tl<=5?'2–5':tl<=10?'6–10':tl<=50?'11–50':tl<=200?'51–200':'201+';
+    for(let i=0;i<n;i++){
+      const e=g.erp[i], w=wl[i], q=w?w[1]:0, sv=e?e.s:0;
+      out.push({_u:1,_k:g.k,_n:i===0?1:0,_soWms:!!g.soWms,_hl:hl,_nl:nl,lj:g.lj,r:g.ref,c:g.c,cw:o?o.cw||'':'',d:g.d||'',m:g.m||'Sem marca',
+        l:e?e.l:'',hasE:!!e,s:sv,wp:w?w[0]:'',hasW:!!w,q,ru:w?ruaDe(w[0]):'',cu,ve:sv*cu,vw:q*cu,
+        wx:st,lcu,tl,tq,adif:temW?Math.abs(tq-tl):0,dif:i===0&&temW?tq-tl:null,
+        c2:g.soWms?'Só no WMS (sem cadastro no ERP)':g.cv?'Com 1ª conversão':'Sem 1ª conversão',fs});
+    }
+  });
+  return out;
+}
+
 function bootE(D){
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -3021,7 +3057,22 @@ D.sp.forEach(r=>{
 (D.wmsOnly||[]).forEach(r=>{ r.ve=0; r.vw=null; r.vd=null; r.lc='Locação só no WMS'; r.pw='Só no WMS (sem cadastro no ERP)'; r.c2='Só no WMS (sem cadastro no ERP)'; r.fs='0'; });
 D.dv.forEach(r=>{r.st=r.s===0?'Sem saldo':r.s<r.q?'Saldo parcial':'Saldo suficiente';r.pl=(r.p+' '+r.d).trim()});
 
+// Resumo por marca (aba Estoque ERP × WMS): itens, saldos, diferença e valores — clique na marca filtra
+function resumoMarcaHtml(rs){
+ const g=new Map();
+ rs.forEach(r=>{ const m=r.m||'Sem marca'; let o=g.get(m); if(!o){ o={m,it:new Set(),dif:new Set(),sl:new Set(),s:0,q:0,ve:0,vw:0,n:0}; g.set(m,o); }
+  o.it.add(r._k); o.s+=r.s||0; o.q+=r.q||0; o.ve+=r.ve||0; o.vw+=r.vw||0; o.n++;
+  if(r._n){ if(r.wx===WX[1]||r.wx===WX[2]) o.dif.add(r._k); if(!r._hl&&!r._soWms) o.sl.add(r._k); } });
+ const A=[...g.values()].sort((a,b)=>(b.ve+b.vw)-(a.ve+a.vw)); if(!A.length) return '';
+ const tot=A.reduce((t,o)=>({s:t.s+o.s,q:t.q+o.q,ve:t.ve+o.ve,vw:t.vw+o.vw,it:t.it+o.it.size,dif:t.dif+o.dif.size,sl:t.sl+o.sl.size}),{s:0,q:0,ve:0,vw:0,it:0,dif:0,sl:0});
+ const dc=v=>v?`<b style="color:${v>0?'var(--y)':'var(--bad)'}">${v>0?'+':''}${N(v)}</b>`:'<span class="mu">—</span>';
+ return `<article class="pn w2" data-tab="sp" style="margin-bottom:.8rem"><h3>Resumo por marca <small style="font-weight:400;color:var(--mu)">— ${N(A.length)} marcas · clique na marca para filtrar · ordenado pelo valor</small> <button type="button" class="bt" id="rm-xl" style="float:right;font-size:.75rem;padding:.2rem .6rem">Exportar Excel</button></h3>`+
+ `<div style="max-height:19rem;overflow:auto"><table class="t" style="width:100%"><thead><tr><th>Marca</th><th class="r">Itens</th><th class="r">Saldo ERP</th><th class="r">Saldo WMS</th><th class="r">Dif. (pç)</th><th class="r">Valor ERP</th><th class="r">Valor WMS</th><th class="r">Itens c/ dif.</th><th class="r">Sem locação ERP</th></tr></thead><tbody>`+
+ A.map(o=>`<tr data-k="m" data-v="${esc(o.m)}" style="cursor:pointer"><td><b>${esc(o.m)}</b></td><td class="r">${N(o.it.size)}</td><td class="r">${N(o.s)}</td><td class="r">${N(o.q)}</td><td class="r">${dc(o.q-o.s)}</td><td class="r">${BRL(o.ve)}</td><td class="r">${BRL(o.vw)}</td><td class="r">${o.dif.size?N(o.dif.size):'<span class="mu">—</span>'}</td><td class="r">${o.sl.size?N(o.sl.size):'<span class="mu">—</span>'}</td></tr>`).join('')+
+ `</tbody><tfoot><tr><th>Total</th><th class="r">${N(tot.it)}</th><th class="r">${N(tot.s)}</th><th class="r">${N(tot.q)}</th><th class="r">${dc(tot.q-tot.s)}</th><th class="r">${BRL(tot.ve)}</th><th class="r">${BRL(tot.vw)}</th><th class="r">${N(tot.dif)}</th><th class="r">${N(tot.sl)}</th></tr></tfoot></table></div></article>`;
+}
 const dash=r=>v=>v?esc(v):'<span class="mu">—</span>';
+const ctn=(r,h)=>r._n?h:`<span style="opacity:.5">${h}</span>`;
 const TB={
 inv:{n:'Inventário',rows:D.inv,s:['c','r','p'],ph:'Buscar código, referência ou produto',
  f:[['ru','Rua','n'],['pr','Prédio','n'],['ni','Nível','n'],['fx','Faixa de estoque','o'],['cl','Contagem']],
@@ -3029,31 +3080,45 @@ inv:{n:'Inventário',rows:D.inv,s:['c','r','p'],ph:'Buscar código, referência 
  kpi:rs=>{const seen=new Set();let u=0;rs.forEach(r=>{if(!seen.has(r.c)){seen.add(r.c);u+=r.e}});
   return[['Produtos (SKU)',N(seen.size),N(rs.length)+' endereços'],['Peças em estoque',N(sum(rs,'e')),N(u)+' sem repetir endereços'],['Estoque zerado',N(rs.filter(r=>!r.e).length),'endereços'],['Sem contagem registrada',N(rs.filter(r=>!r.ct).length),'endereços']]},
  ch:[{t:'Mapa do depósito (rua × prédio)',heat:1},{t:'Endereços por faixa de estoque',k:'fx',ord:FX,type:'col'},{t:'Endereços por nível',k:'ni',ord:'key',type:'col',pre:'N'},{t:'Situação da contagem',k:'cl',type:'donut',u:'endereços',col:{'Sem registro':'var(--bad)','1 contagem':'var(--y)','2 contagens':'var(--tx)'}}]},
-sp:{n:'Estoques',rows:D.sp.concat(D.wmsOnly||[]),s:['c','r','cw','d','m'],ph:'Buscar código, Danfe, descrição ou marca',
- f:[['wx','WMS × ERP'],['pw','Peso'],['c2','1ª conversão']],
- col:[['c','Código'],['r','Cód. Danfe (LL/LT)','',r=>r.r?`<b>${esc(r.r)}</b>`:'—'],['cw','Cód. WMS','',r=>r.cw?esc(r.cw):'—'],['d','Descrição'],['m','Marca'],['l','Locação','',r=>dash()(r.l)],['s','Saldo ERP','r',r=>N(r.s)],['wq','Saldo WMS','r',r=>wmsCel(r.lj,r.r,r.s)],['wp','Posição WMS','',r=>dash()(r.wp)],['cu','Custo un.','r',r=>r._soWms?'—':BRL(r.cu)],['ve','Valor ERP','r',r=>r._soWms?'—':BRL(r.ve)],['vw','Valor WMS','r',r=>r.vw==null?(r._soWms?'<span style="color:var(--mu)" title="Sem custo: item não está no ERP">sem custo</span>':'—'):BRL(r.vw)],['vd','Dif. valor','r',r=>r.vd==null||!r.vd?'—':`<b style="color:${r.vd>0?'var(--y)':'var(--bad)'}">${r.vd>0?'+':''}${BRL(r.vd)}</b>`],['w','Peso (kg)','r',r=>N(r.w)],['cv','1ª conversão','',r=>dash()(r.cv)]],
+sp:{n:'Estoque ERP × WMS',rows:unificarEstoque(D),s:['c','r','cw','d','m','l','wp'],ph:'Buscar código, Danfe, descrição, marca ou locação',
+ f:[['wx','WMS × ERP'],['lcu','Locação ERP × WMS'],['c2','1ª conversão']],
+ col:[['lj','Filial'],
+  ['r','Cód. Danfe','',r=>ctn(r,r.r?`<b>${esc(r.r)}</b>`:'—')],
+  ['cw','Cód. WMS','',r=>ctn(r,r.cw?esc(r.cw):'—')],
+  ['d','Descrição','',r=>ctn(r,esc(r.d))],
+  ['m','Marca','',r=>ctn(r,esc(r.m))],
+  ['l','Locação ERP','',r=>r.hasE?dash()(r.l):'<span class="mu">—</span>'],
+  ['s','Saldo ERP','r',r=>r.hasE?N(r.s):'<span class="mu">—</span>'],
+  ['wp','Posição WMS','',r=>r.hasW?esc(r.wp):'<span class="mu">—</span>'],
+  ['q','Saldo WMS','r',r=>r.hasW?N(r.q):'<span class="mu">—</span>'],
+  ['wx','Situação','',r=>r._n?`<span class="bd ${_wxCor(r.wx)}" style="font-size:.66rem">${r.wx===WX[0]?'igual':r.wx===WX[4]?'só WMS':r.wx===WX[3]?'só ERP':r.wx==='Sem dados do WMS'?'sem WMS':r.wx===WX[1]?'WMS maior':'WMS menor'}</span>`:''],
+  ['dif','Dif. (pç)','r',r=>r.dif==null||!r.dif?'<span class="mu">—</span>':`<b style="color:${r.dif>0?'var(--y)':'var(--bad)'}">${r.dif>0?'+':''}${N(r.dif)}</b>`],
+  ['cu','Custo un.','r',r=>r._soWms?'<span class="mu">—</span>':BRL(r.cu)],
+  ['ve','Valor ERP','r',r=>r.hasE&&!r._soWms?BRL(r.ve):'<span class="mu">—</span>'],
+  ['vw','Valor WMS','r',r=>r.hasW&&!r._soWms?BRL(r.vw):'<span class="mu">—</span>']],
  kpi:rs=>{
-  const tot=rs.length,saldo=sum(rs,'s'),semLoc=rs.filter(r=>!r.l&&!r._soWms).length,semCv=rs.filter(r=>!r.cv).length;
-  const marcas=new Set(rs.map(r=>r.m)).size,pesoTotal=sum(rs,'w');
+  const it=new Map(); rs.forEach(r=>{ if(!it.has(r._k)) it.set(r._k,r); }); const I=[...it.values()], nI=I.length||1;
+  const sE=sum(rs,'s'),sW=sum(rs,'q'),vE=sum(rs,'ve'),vW=sum(rs,'vw');
+  const dif=I.filter(r=>r.wx===WX[1]||r.wx===WX[2]).length, ig=I.filter(r=>r.wx===WX[0]).length;
+  const soE=I.filter(r=>r.wx===WX[3]).length, soW=I.filter(r=>r.wx===WX[4]).length;
+  const semL=I.filter(r=>!r._hl&&!r._soWms).length, mu=I.filter(r=>r._nl>1).length, sp=I.filter(r=>!(r.cu>0)&&!r._soWms).length;
   return[
-   ['Total de itens',N(tot),N(new Set(rs.map(r=>r.c)).size)+' códigos únicos'],
-   ['Saldo em estoque',N(saldo),'peças no total'],
-   ['Valor em estoque (ERP)',BRL(sum(rs.filter(r=>!r._soWms),'ve')),'saldo ERP × custo'],
-   ...(rs.some(r=>r.vw!=null)?[['Valor no WMS',BRL(rs.reduce((a,r)=>a+(r.vw||0),0)),'saldo WMS × custo do ERP · itens com dados do WMS'],['Diferença de valor',BRL(rs.reduce((a,r)=>a+(r.vd||0),0)),'WMS − ERP (itens com dados do WMS)']]:[]),
-   ['Marcas',N(marcas),'marcas distintas'],
-   ['Peso total',N(Math.round(pesoTotal))+'kg','≈ '+N(Math.round(pesoTotal/1000))+'t'],
-   ['Sem locação',N(semLoc),PC(semLoc,tot)+' dos itens'],
-   ['Sem 1ª conversão',N(semCv),PC(semCv,tot)+' dos itens'],
-   ['Só no WMS',N(rs.filter(r=>r.wx===WX[4]).length),'saldo no WMS e nada no ERP'],
-   ['WMS ≠ ERP',N(rs.filter(r=>r.wx===WX[1]||r.wx===WX[2]||r.wx===WX[3]).length),'saldo diferente entre os sistemas']
+   ['Itens (SKU)',N(I.length),N(rs.length)+' linhas de locação'],
+   ['Saldo ERP',N(sE),BRL(vE)],
+   ['Saldo WMS',N(sW),BRL(vW)],
+   ['Diferença WMS − ERP',(sW-sE>0?'+':'')+N(sW-sE),(vW-vE>0?'+':'')+BRL(vW-vE)],
+   ['Itens com diferença',N(dif),PC(dif,dif+ig)+' dos itens nos dois sistemas · '+N(ig)+' iguais'],
+   ['Só em um sistema',N(soE+soW),N(soE)+' só no ERP · '+N(soW)+' só no WMS'],
+   ['Sem locação no ERP',N(semL),PC(semL,nI)+' dos itens'],
+   ['Itens em 2+ locações',N(mu),'linhas extras na tabela'],
+   ['Itens sem preço',N(sp),'custo zerado no ERP']
   ]},
  ch:[
-  {t:'Saldo por marca — Pareto 80/20',k:'m',v:'s',pr:1,nm:'marcas',fmt:N},
-  {t:'Curva ABC de saldo por marca',k:'m',v:'s',type:'pareto',nm:'marcas',fmt:N},
-  {t:'Situação da locação',k:'lc',type:'donut',col:{'Com locação':'var(--ok)','Sem locação':'var(--bad)'},u:'itens'},
-  {t:'Situação da 1ª conversão',k:'c2',type:'donut',col:{'Com 1ª conversão':'var(--ok)','Sem 1ª conversão':'var(--bad)'},u:'itens'},
-  {t:'Top marcas por nº de itens',k:'m',pr:0,top:12,nm:'marcas'},
-  {t:'Distribuição de saldo por faixa',k:'fs',type:'col',ord:FS_ORD,nm:'faixas',u:'itens'}
+  {t:'Saldo por marca — Pareto 80/20',k:'m',v:'s',type:'pareto',nm:'marcas',fmt:N},
+  {t:'WMS × ERP — situação dos itens',k:'wx',dist:1,type:'donut',col:{[WX[0]]:'var(--ok)',[WX[1]]:'var(--y)',[WX[2]]:'#e8a13a',[WX[3]]:'var(--bad)',[WX[4]]:'#5aa9ff','Sem dados do WMS':'#8d8c85'},u:'itens'},
+  {t:'Locação dos itens — ERP × WMS',k:'lcu',dist:1,type:'donut',col:{'ERP e WMS':'var(--ok)','Só ERP':'var(--y)','Só WMS':'#5aa9ff','Sem locação':'var(--bad)'},u:'itens'},
+  {t:'Maiores diferenças por marca (peças)',k:'m',v:'adif',dist:1,nz:1,pr:0,top:12,nm:'marcas'},
+  {t:'Peças no WMS por rua',k:'ru',v:'q',nz:1,pr:0,top:15,nm:'ruas'}
  ]},
 dv:{n:'Divergências',rows:D.dv,s:['p','d','m','ped'],ph:'Buscar produto, descrição, marca ou pedido',
  f:[['st','Situação do saldo']],
@@ -3095,12 +3160,12 @@ function gfPass(r,kind,...ex){
  if(on('lj')&&(kind!=='dv'||r.lj)){const lj=kind==='inv'?String(r.r||'').slice(0,2).toUpperCase():r.lj;if(!_mv(GF.lj,lj))return false}
  if(kind==='est'){
   const l=String(r.l||'');
-  if(on('loc')&&!r._soWms&&!_gfL()(l))return false;
+  if(on('loc')&&!r._soWms&&!(r._u?(_gfL()(l)||_gfL()(String(r.wp||''))):_gfL()(l)))return false;
   if(r._soWms){ // só no WMS: sem dados do ERP (locação, preço) — filtros do ERP não se aplicam a ele
    if(on('lc')||on('pr'))return false;
    if(on('loc')&&!_gfL()(String(r.wp||'').split(', ')))return false;
   }else{
-  if(on('lc')&&(GF.lc==='Com locação')!==!!l)return false;
+  if(on('lc')&&(GF.lc==='Com locação')!==!!(r._u?r._hl:l))return false;
   if(on('pr')&&(GF.pr==='Com preço')!==(Number(r.cu)>0))return false;
   }
  }else if(kind==='inv'&&on('loc')){
@@ -3168,8 +3233,9 @@ const kpiHtml=a=>a.map(([l,v,s])=>`<div class="k"><span>${l}</span><b>${v}</b>${
 const nFilters=tab=>Object.values(S[tab].sel).filter(Boolean).length+(S[tab].q?1:0);
 
 function agg(tab,c){
- const g=new Map();filtered(tab,c.k).forEach(r=>g.set(r[c.k],(g.get(r[c.k])||0)+(c.v?r[c.v]:1)));
- const all=[...g];
+ const g=new Map(),seen=c.dist?new Set():null;
+ filtered(tab,c.k).forEach(r=>{ if(seen){ const sk=r[c.k]+'\u0001'+r._k; if(seen.has(sk)) return; seen.add(sk); } g.set(r[c.k],(g.get(r[c.k])||0)+(c.v?r[c.v]:1)); });
+ const all=[...g].filter(x=>!c.nz||x[1]!==0);
  all.sort(c.ord==='key'?(a,b)=>a[0]-b[0]:c.ord?(a,b)=>c.ord.indexOf(a[0])-c.ord.indexOf(b[0]):(a,b)=>b[1]-a[1]);
  return{all,sel:(gfKeyOf(c.k)?GF[gfKeyOf(c.k)]:S[tab].sel[c.k])||''};
 }
@@ -3272,6 +3338,10 @@ function render(){
  if(cur==='dv'){ const ev=dvEvoHtml();
   $('#e-tb').innerHTML=(ev?dvBloco('evo',1,'Evolução — relatório da Erica × pedido de hoje','o que estava no relatório da Erica e o que está no pedido hoje, com a redução por produto',ev):'')+
    dvBloco('lista',2,'Divergências de estoque — lista atual','itens do pedido de divergência de hoje, com saldo ERP/WMS, locações e classe 80/20',tableHtml(rs)); }
+ else if(cur==='sp'){ $('#e-tb').innerHTML=resumoMarcaHtml(rs)+tableHtml(rs);
+  const bx=document.getElementById('rm-xl'); if(bx) bx.onclick=()=>{ const q=v=>'"'+String(v).replace(/"/g,'""')+'"'; const g=new Map(); rs.forEach(r=>{ const m=r.m||'Sem marca'; let o=g.get(m); if(!o){ o={it:new Set(),s:0,q:0,ve:0,vw:0}; g.set(m,o);} o.it.add(r._k); o.s+=r.s||0; o.q+=r.q||0; o.ve+=r.ve||0; o.vw+=r.vw||0; });
+   const L=[['Marca','Itens','Saldo ERP','Saldo WMS','Dif. (pç)','Valor ERP','Valor WMS'],...[...g].sort((a,b)=>(b[1].ve+b[1].vw)-(a[1].ve+a[1].vw)).map(([m,o])=>[m,o.it.size,o.s,o.q,o.q-o.s,o.ve.toFixed(2).replace('.',','),o.vw.toFixed(2).replace('.',',')])];
+   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\ufeff'+L.map(l=>l.map(q).join(';')).join('\n')],{type:'text/csv;charset=utf-8'})); a.download='estoque-resumo-por-marca.csv'; a.click(); URL.revokeObjectURL(a.href); }; }
  else $('#e-tb').innerHTML=tableHtml(rs);
  const c=$('#clr');c.disabled=!n;c.textContent=n?`Limpar filtros (${n})`:'Limpar filtros';
 }
@@ -3356,7 +3426,7 @@ function overview(){
     const comW=base.filter(r=>window._SW.lojas.has(r.lj)), cnt=st=>st===WX[4]?so.length:comW.filter(r=>r.wx===st).length;
     const pcsSo=so.reduce((x,r)=>x+(r.wq||0),0);
     return `<article class="pn w2"><h3>⚖️ Estoque WMS × ERP <small style="font-weight:400;color:var(--mu)">— ${lojasW.join(', ')} · pelo Cód. Danfe · fonte WMS: ${lojasW.map(l=>l+': '+(window._SW.fonte[l]||'—')).join(' · ')}</small></h3>`+
-     `<div class="kp" style="margin-bottom:.6rem">${WX.map(st=>`<div class="k" style="cursor:pointer" data-go="sp" title="Abrir a aba Estoques e filtrar por WMS × ERP"><span>${st}</span><b style="color:${st===WX[0]?'var(--ok)':st===WX[4]?'var(--bad)':'var(--y)'}">${N(cnt(st))}</b><small>${st===WX[4]?N(pcsSo)+' peças só no WMS · sem custo no ERP':(()=>{const rr=comW.filter(r=>r.wx===st);return st===WX[0]?'itens · '+BRL(rr.reduce((x,r)=>x+(r.s||0)*(r.cu||0),0)):'itens · dif. '+BRL(rr.reduce((x,r)=>x+((r.wq||0)-(r.s||0))*(r.cu||0),0))})()}</small></div>`).join('')}</div>`+
+     `<div class="kp" style="margin-bottom:.6rem">${WX.map(st=>`<div class="k" style="cursor:pointer" data-go="sp" title="Abrir a aba Estoque ERP × WMS"><span>${st}</span><b style="color:${st===WX[0]?'var(--ok)':st===WX[4]?'var(--bad)':'var(--y)'}">${N(cnt(st))}</b><small>${st===WX[4]?N(pcsSo)+' peças só no WMS · sem custo no ERP':(()=>{const rr=comW.filter(r=>r.wx===st);return st===WX[0]?'itens · '+BRL(rr.reduce((x,r)=>x+(r.s||0)*(r.cu||0),0)):'itens · dif. '+BRL(rr.reduce((x,r)=>x+((r.wq||0)-(r.s||0))*(r.cu||0),0))})()}</small></div>`).join('')}</div>`+
      (so.length?`<h4 style="margin:.2rem 0 .35rem;font-size:.85rem">🚩 Com saldo no WMS e sem saldo no ERP (${N(so.length)} itens) — maior quantidade primeiro</h4><div class="tw" style="max-height:340px;overflow:auto"><table class="ped-tb"><thead><tr><th>Filial</th><th>Cód. Danfe</th><th>Cód. WMS</th><th>Descrição</th><th style="text-align:right">Saldo WMS</th><th style="text-align:right">Saldo ERP</th><th>Posição WMS</th></tr></thead><tbody>`+
        so.slice().sort((a,b)=>(b.wq||0)-(a.wq||0)).slice(0,300).map(r=>`<tr><td>${esc(r.lj)}</td><td><b>${esc(r.r)}</b></td><td>${esc(String(r.c).replace('(WMS) ',''))}</td><td>${esc(r.d)}</td><td style="text-align:right"><b>${N(r.wq)}</b></td><td style="text-align:right;color:var(--bad)">0</td><td>${esc(r.wp||'—')}</td></tr>`).join('')+`</tbody></table></div>`:'<p style="color:var(--ok)">Nenhum item com saldo só no WMS.</p>')+`</article>`; })()+
   `<article class="pn w2"><h3>Relatórios solicitados</h3><ol class="ck">${L.map((x,j)=>`<li><span class="n">${j+1}</span><span>${x[0]}</span><span class="${x[2]?'v':'no'}">${x[1]}</span>${x[2]?`<button class="bt" data-go="${x[2]}">Abrir</button>`:'<span></span>'}</li>`).join('')}</ol></article>`+
@@ -3509,10 +3579,11 @@ async function painelPedDiv(){
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\ufeff'+[['Pedido','Filial','Emissão','Cliente','Vendedor','Transportadora','Motivo','Situação','Itens','Peças','Valor'].map(q).join(';'),...lin].join('\n')],{type:'text/csv;charset=utf-8'})); a.download='pedidos-divergencia-estoque.csv'; a.click(); URL.revokeObjectURL(a.href); };
 }
 function go(tab){
+ if(tab==='wms'||tab==='pwms') tab='sp';
  cur=tab;try{history.replaceState(null,'','#'+tab);localStorage.setItem('lt-tab-e',tab)}catch(e){}
  { const old=document.getElementById('dv-ped'); if(old) old.remove(); const oh=document.getElementById('dv-histsec'); if(oh) oh.remove(); }
  if(tab!=='dv'&&GF.dp) GF.dp='';
- const extraTabs=[['ov','Visão geral'],...Object.entries(TB).flatMap(([k,t])=>k==='inv'?[[k,t.n],['wms','Estoque WMS'],['pwms','Posições WMS'],['ipl','Plano de inventário']]:[[k,t.n]]),['neg','Saldo negativo'],['end','Endereços'],['ce','Controle de Estoque']];
+ const extraTabs=[['ov','Visão geral'],...Object.entries(TB).flatMap(([k,t])=>k==='inv'?[[k,t.n],['ipl','Plano de inventário']]:[[k,t.n]]),['neg','Saldo negativo'],['end','Endereços'],['ce','Controle de Estoque']];
  $('#e-tabs').innerHTML=extraTabs.map(([k,l])=>`<button role="tab" type="button" data-tab="${k}" aria-selected="${k==tab}">${l}</button>`).join('');
  const ovw=tab=='ov',ce=tab=='ce',en=tab=='end',wm=tab=='wms',pw=tab=='pwms',ng=tab=='neg',ip=tab=='ipl';
  $('#e-gf').hidden=ip;
@@ -5078,8 +5149,8 @@ async function importarPosicoesWms(input){
     window._PWMS=null; window._pwmsLoad=null; window._SW=null; if(typeof _dE!=='undefined'&&_dE) _dE._estoqueOk=false;
     if(lbl) lbl.className='imp-card done';
     Object.keys(lidos).forEach(t=>{ if(lidos[t]) registrarImport(t==='est'?'pwms':'pwms_'+t,loja,lidos[t].arq.join(', '),lidos[t].rows.length); });
-    msg(`✅ Posições WMS da ${loja} atualizadas — ${res.join(' · ')}${ignorados.length?` · ignorados: ${ignorados.map(_pwkEsc).join(', ')}`:''}. Abra <b>Estoque → Posições WMS</b>.`,'ok');
-    if(typeof window._rerenderE==='function'&&document.querySelector('#e-tabs [data-tab="pwms"][aria-selected="true"]')) window._rerenderE();
+    msg(`✅ Posições WMS da ${loja} atualizadas — ${res.join(' · ')}${ignorados.length?` · ignorados: ${ignorados.map(_pwkEsc).join(', ')}`:''}. Abra <b>Estoque → Estoque ERP × WMS</b>.`,'ok');
+    if(typeof window._rerenderE==='function'&&document.querySelector('#e-tabs [data-tab="sp"][aria-selected="true"]')) window._rerenderE();
   }catch(e){
     console.error('[posições WMS]',e); if(lbl) lbl.className='imp-card';
     msg('❌ '+_pwkEsc(e.message||String(e))+(/xls/i.test(String(e.message))?'':' — se o .xls antigo não abrir, salve-o como .xlsx no Excel e importe de novo.'),'err');
@@ -5115,7 +5186,7 @@ async function carregarSaldoWms(){
   try{ const P=await carregarPosWms();
     end=new Map(P.cad.map(c=>[c.loja+'|'+c.pos_id,[c.rua,c.predio,c.nivel,c.apto].join('-')]));
     P.est.forEach(r=>{ const k=_swKey(r.loja,r.referencia); const o=map.get(k)||{q:0,pos:new Set(),cw:_cwLimpo(r.cod_wms),d:r.descricao||'',lj:r.loja,ref:String(r.referencia||'').trim().toUpperCase()};
-      o.q+=Number(r.qtde)||0; o.pos.add(end.get(r.loja+'|'+r.pos_id)||('pos. '+r.pos_id)); map.set(k,o); lojas.add(r.loja); fonte[r.loja]='Estoque Posição'; _qd(r.loja,r.importado_em); });
+      const _lb=end.get(r.loja+'|'+r.pos_id)||('pos. '+r.pos_id), _q=Number(r.qtde)||0; o.q+=_q; o.pos.add(_lb); (o.pl=o.pl||new Map()).set(_lb,(o.pl.get(_lb)||0)+_q); map.set(k,o); lojas.add(r.loja); fonte[r.loja]='Estoque Posição'; _qd(r.loja,r.importado_em); });
   }catch(e){ console.warn('[saldo WMS: posições]',e); }
   try{ const E=await carregarEstoqueWms();
     const posOk=new Set(lojas); // filiais que já têm Estoque Posição
@@ -5127,11 +5198,11 @@ async function carregarSaldoWms(){
     const cwKey=new Set(); map.forEach(o=>{ if(o.cw) cwKey.add(o.lj+'|'+o.cw); });
     const agg=new Map();
     E.forEach(r=>{ if(!novo(r.loja)) return; const kk=r.loja+'|'+_cwLimpo(r.cod_produto), g=agg.get(kk)||{q:0,pos:new Set(),r};
-      g.q+=Number(r.qtde)||0; if(r.endereco){ const e=String(r.endereco).trim(), pid=e.split('->')[0].trim(); g.pos.add(end.get(r.loja+'|'+pid.replace(/^0+(?=\d)/,''))||end.get(r.loja+'|'+Number(pid))||e); } agg.set(kk,g); _qd(r.loja,r.importado_em); });
+      const _q=Number(r.qtde)||0; g.q+=_q; let _lb='(sem endereço)'; if(r.endereco){ const e=String(r.endereco).trim(), pid=e.split('->')[0].trim(); _lb=end.get(r.loja+'|'+pid.replace(/^0+(?=\d)/,''))||end.get(r.loja+'|'+Number(pid))||e; g.pos.add(_lb); } (g.pl=g.pl||new Map()).set(_lb,(g.pl.get(_lb)||0)+_q); agg.set(kk,g); _qd(r.loja,r.importado_em); });
     if(agg.size){ const vistos=new Set();
-      map.forEach(o=>{ if(!novo(o.lj)) return; const kk=o.lj+'|'+o.cw, g=agg.get(kk); if(g){ o.q=g.q; o.pos=g.pos; vistos.add(kk); } else { o.q=0; o.pos=new Set(); } });
+      map.forEach(o=>{ if(!novo(o.lj)) return; const kk=o.lj+'|'+o.cw, g=agg.get(kk); if(g){ o.q=g.q; o.pos=g.pos; o.pl=g.pl; vistos.add(kk); } else { o.q=0; o.pos=new Set(); o.pl=new Map(); } });
       agg.forEach((g,kk)=>{ if(vistos.has(kk)) return; const r=g.r, k=_swKey(r.loja,r.referencia); if(map.has(k)) return;
-        map.set(k,{q:g.q,pos:g.pos,cw:_cwLimpo(r.cod_produto),d:r.descricao||'',lj:r.loja,ref:String(r.referencia||'').trim().toUpperCase(),ew:true}); });
+        map.set(k,{q:g.q,pos:g.pos,pl:g.pl,cw:_cwLimpo(r.cod_produto),d:r.descricao||'',lj:r.loja,ref:String(r.referencia||'').trim().toUpperCase(),ew:true}); });
       lojas.forEach(l=>{ if(novo(l)) fonte[l]='Estoque WMS'; });
     }
     E.forEach(r=>{ if(novo(r.loja)) return; const pk=posOk.has(r.loja)&&fonte[r.loja]==='Estoque Posição'; const k=_swKey(r.loja,r.referencia);
@@ -5140,7 +5211,7 @@ async function carregarSaldoWms(){
       if(pk&&cwKey.has(r.loja+'|'+_cwLimpo(r.cod_produto))) return; // mesmo produto, referência cortada
       const o=map.get(k)||{q:0,pos:new Set(),cw:_cwLimpo(r.cod_produto),d:r.descricao||'',lj:r.loja,ref:String(r.referencia||'').trim().toUpperCase(),ew:pk};
       if(pk&&!map.has(k)) soEw[r.loja]=(soEw[r.loja]||0)+1;
-      o.q+=Number(r.qtde)||0; if(r.endereco){ const e=String(r.endereco).trim(); o.pos.add(end.get(r.loja+'|'+e.replace(/^0+(?=\d)/,''))||end.get(r.loja+'|'+Number(e))||e); } map.set(k,o); fonte[r.loja]=fonte[r.loja]||'Estoque WMS'; _qd(r.loja,r.importado_em); });
+      const _q=Number(r.qtde)||0; o.q+=_q; let _lb='(sem endereço)'; if(r.endereco){ const e=String(r.endereco).trim(); _lb=end.get(r.loja+'|'+e.replace(/^0+(?=\d)/,''))||end.get(r.loja+'|'+Number(e))||e; o.pos.add(_lb); } (o.pl=o.pl||new Map()).set(_lb,(o.pl.get(_lb)||0)+_q); map.set(k,o); fonte[r.loja]=fonte[r.loja]||'Estoque WMS'; _qd(r.loja,r.importado_em); });
     E.forEach(r=>lojas.add(r.loja));
     Object.keys(soEw).forEach(l=>{ fonte[l]='Estoque Posição + '+soEw[l]+' iten'+(soEw[l]>1?'s':'')+' só do Estoque WMS'; });
   }catch(e){ console.warn('[saldo WMS: estoque WMS]',e); }
@@ -5193,7 +5264,7 @@ async function importarEstoqueWms(input, loja){
     window._EWMS=null; _ewmsLoad=null;
     if(lbl) lbl.className='imp-card done';
     registrarImport('ewms',loja,file.name,rows.length);
-    msg(`✅ ${rows.length} linhas do Estoque WMS (${loja}) importadas! Abra Estoque → Estoque WMS.`,'ok');
+    msg(`✅ ${rows.length} linhas do Estoque WMS (${loja}) importadas! Abra Estoque → Estoque ERP × WMS.`,'ok');
     if(typeof window._rerenderE==='function') window._rerenderE();
   }catch(e){
     if(lbl) lbl.className='imp-card err'; msg('❌ '+e.message,'err'); input.value='';
