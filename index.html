@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261208-1723">
+<meta name="version" content="20261208-1731">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -294,6 +294,7 @@ th.gs{cursor:pointer;user-select:none}th.gs:hover{color:var(--yt)}.gs-ind{color:
 .lgd button:hover,.lgd button.on{background:var(--s2)}.lgd button.on{box-shadow:inset 3px 0 var(--y)}.lgd i{width:.75rem;height:.75rem;border-radius:2px}
 .lgd b{font-variant-numeric:tabular-nums;font-size:.83rem;font-weight:800}
 /* tabela */
+.wh3 .wh-c:hover polygon{stroke:var(--tx);stroke-width:1.2}.wh3 .wh-r:hover text{fill:var(--y)}
 .tw-st{max-height:70vh;overflow:auto}.tw-st th,.rm-w th{position:sticky;top:0;z-index:2}.rm-w tfoot th{top:auto;bottom:0}
 .tbl{background:var(--sf);border:1px solid var(--ln);border-radius:var(--r);overflow:hidden;margin-top:.75rem}
 .tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.86rem}
@@ -3003,7 +3004,7 @@ function renderItensTab(dash){
 function unificarEstoque(D){
   const SW=window._SW, grupos=new Map(), ordem=[];
   const pEnd=l=>{ const t=String(l==null?'':l).trim(); if(!t||t==='(sem endereço)') return {ru:'Sem endereço',pd:'Sem endereço',nv:'Sem endereço',en:'Sem endereço'};
-   const p=t.split('-').map(x=>x.trim()); const ru='Rua '+p[0], pd=p.length>1?ru+' · Prédio '+p[1]:ru+' · sem prédio', nv=p.length>2?'Nível '+p[2]:'Sem nível'; return {ru,pd,nv,en:t}; };
+   const p=t.split('-').map(x=>x.trim()); const ru='Rua '+p[0], pd=p.length>1?ru+' · Prédio '+p[1]:ru+' · sem prédio', nv=p.length>2?'Nível '+p[2]:'Sem nível'; return {ru,pd,nv,en:t,rn:p[0],pn:p.length>1?p[1]:'',nn:p.length>2?p[2]:''}; };
   (D.sp||[]).forEach(r=>{ const k=_swKey(r.lj,r.r); let g=grupos.get(k);
     if(!g){ g={k,lj:r.lj,ref:r.r,c:r.c,d:r.d,m:r.m,cu:r.cu||0,cv:r.cv,erp:[]}; grupos.set(k,g); ordem.push(g); }
     g.erp.push({l:r.l||'',s:Number(r.s)||0}); if(!g.cu&&r.cu) g.cu=r.cu; if(!g.cv&&r.cv) g.cv=r.cv; if(!g.m&&r.m) g.m=r.m; if(!g.d&&r.d) g.d=r.d; });
@@ -3023,7 +3024,7 @@ function unificarEstoque(D){
     for(let i=0;i<n;i++){
       const e=g.erp[i], w=wl[i], q=w?w[1]:0, sv=e?e.s:0;
       out.push({_u:1,_k:g.k,_n:i===0?1:0,_soWms:!!g.soWms,_hl:hl,_nl:nl,lj:g.lj,r:g.ref,c:g.c,cw:o?o.cw||'':'',d:g.d||'',m:g.m||'Sem marca',
-        l:e?e.l:'',hasE:!!e,s:sv,wp:w?w[0]:'',hasW:!!w,q,ru:w?pEnd(w[0]).ru:'',pd:w?pEnd(w[0]).pd:'',nv:w?pEnd(w[0]).nv:'',cu,ve:sv*cu,vw:q*cu,
+        l:e?e.l:'',hasE:!!e,s:sv,wp:w?w[0]:'',hasW:!!w,q,ru:w?pEnd(w[0]).ru:'',pd:w?pEnd(w[0]).pd:'',nv:w?pEnd(w[0]).nv:'',rn:w?pEnd(w[0]).rn:'',pn:w?pEnd(w[0]).pn:'',nn:w?pEnd(w[0]).nn:'',cu,ve:sv*cu,vw:q*cu,
         wx:st,lcu,tl,tq,adif:temW?Math.abs(tq-tl):0,dif:i===0&&temW?tq-tl:null,
         c2:g.soWms?'Só no WMS (sem cadastro no ERP)':g.cv?'Com 1ª conversão':'Sem 1ª conversão',fs});
     }
@@ -3120,7 +3121,7 @@ sp:{n:'Estoque ERP × WMS',rows:unificarEstoque(D),s:['c','r','cw','d','m','l','
   {t:'WMS × ERP — situação dos itens',k:'wx',dist:1,type:'donut',col:{[WX[0]]:'var(--ok)',[WX[1]]:'var(--y)',[WX[2]]:'#e8a13a',[WX[3]]:'var(--bad)',[WX[4]]:'#5aa9ff','Sem dados do WMS':'#8d8c85'},u:'itens'},
   {t:'Locação dos itens — ERP × WMS',k:'lcu',dist:1,type:'donut',col:{'ERP e WMS':'var(--ok)','Só ERP':'var(--y)','Só WMS':'#5aa9ff','Sem locação':'var(--bad)'},u:'itens'},
   {t:'Maiores diferenças por marca (peças)',k:'m',v:'adif',dist:1,nz:1,pr:0,top:12,nm:'marcas'},
-  {t:'Peças no WMS por localização',eix:1,kf:()=>S.sp.eix||'ru',v:'q',nz:1,pr:0,top:15,nm:'localizações'}
+  {t:'Armazém em 3D — peças por localização (WMS)',type:'wh3d',wh:1}
  ]},
 dv:{n:'Divergências',rows:D.dv,s:['p','d','m','ped'],ph:'Buscar produto, descrição, marca ou pedido',
  f:[['st','Situação do saldo']],
@@ -3266,6 +3267,48 @@ function donut(tab,c,el){
   all.map(([k,v],i)=>`<button type="button" class="${String(k)===sel?'on':''}" data-k="${c.k}" data-v="${esc(k)}" aria-pressed="${String(k)===sel}"><i style="background:${col(k,i)}"></i><span>${esc(k)}</span><b>${N(v)} · ${PC(v,tot)}</b></button>`).join('')+'</div></div>';
 }
 const short=v=>v>=1e6?(v/1e6).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mi':v>=1e3?(v/1e3).toLocaleString('pt-BR',{maximumFractionDigits:v>=1e4?0:1})+' mil':N(Math.round(v));
+// Armazém em 3D (isométrico): ruas = fileiras, prédios = vãos ao longo da rua, níveis = altura. Cor = peças (ou itens) por posição do WMS.
+function warehouse3d(tab,c,el){
+ const rs=filtered(tab).filter(r=>r.hasW&&r.q>0&&r.rn!==''&&r.rn!=null&&r.ru!=='Sem endereço'), mode=S.sp.wm||'q', sel=S.sp.sel||{};
+ const semEnd=filtered(tab).filter(r=>r.hasW&&r.q>0&&r.ru==='Sem endereço').reduce((a,r)=>a+r.q,0);
+ if(!rs.length){ el.innerHTML='<p class="mu">Nada para mostrar com esses filtros.</p>'; return; }
+ const nat=(a,b)=>String(a).localeCompare(String(b),'pt-BR',{numeric:true});
+ const lojas=[...new Set(rs.map(r=>r.lj))].sort(nat); let out='';
+ lojas.forEach(lj=>{
+  const L=rs.filter(r=>r.lj===lj), cel=new Map();
+  L.forEach(r=>{ const k=r.rn+'\u0001'+(r.pn||'—')+'\u0001'+(r.nn===''?'—':r.nn); let o=cel.get(k); if(!o){ o={rn:r.rn,pn:r.pn||'—',nn:r.nn===''?'—':r.nn,ru:r.ru,pd:r.pd,q:0,it:new Set()}; cel.set(k,o); } o.q+=r.q; o.it.add(r._k); });
+  const ruas=[...new Set([...cel.values()].map(o=>o.rn))].sort(nat), pres=[...new Set([...cel.values()].map(o=>o.pn))].sort(nat), nivs=[...new Set([...cel.values()].map(o=>o.nn))].sort(nat);
+  const NY=ruas.length, NX=pres.length, NZ=nivs.length, GX=1.12, GY=1.7;
+  const ext=[NX*GX,NY*GY], cs=Math.max(9,Math.min(34,Math.round(980/((ext[0]+ext[1])*.866)))), lh=cs*.85;
+  const P=(x,y,z)=>[(x-y)*cs*.866,(x+y)*cs*.5-z*lh];
+  const pt=a=>a.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+  const val=o=>mode==='it'?o.it.size:o.q, mx=Math.max(1,...[...cel.values()].map(val));
+  const cor=(t,sh)=>{ const base=`color-mix(in srgb,var(--y) ${Math.round(22+78*t)}%,var(--s2))`; return sh?`color-mix(in srgb,${base} ${100-sh}%,#000)`:base; };
+  const full=NX*NY*NZ<=1500; let cells;
+  if(full){ cells=[]; ruas.forEach((rn,i)=>pres.forEach((pn,j)=>nivs.forEach((nn,z)=>{ const o=cel.get(rn+'\u0001'+pn+'\u0001'+nn); cells.push({o:o||{rn,pn,nn,ru:'Rua '+rn,pd:'Rua '+rn+' · Prédio '+pn,q:0,it:new Set(),vazio:1},x:j*GX,y:i*GY,z}); }))); }
+  else cells=[...cel.values()].map(o=>({o,x:pres.indexOf(o.pn)*GX,y:ruas.indexOf(o.rn)*GY,z:nivs.indexOf(o.nn)}));
+  cells.sort((a,b)=>(a.x+a.y)-(b.x+b.y)||a.z-b.z);
+  let g='';
+  ruas.forEach((rn,i)=>{ const y=i*GY, on=sel.ru==='Rua '+rn;
+   g+=`<polygon points="${pt([P(-.3,y-.3,0),P(ext[0]+.1,y-.3,0),P(ext[0]+.1,y+1.3,0),P(-.3,y+1.3,0)])}" fill="var(--s2)" stroke="var(--ln)" stroke-width=".6"/>`;
+   const lp=P(-.9,y+.5,0); g+=`<g class="wh-r" data-k="ru" data-v="Rua ${esc(rn)}" style="cursor:pointer"><text x="${lp[0]-4}" y="${lp[1]+3}" text-anchor="end" font-size="${Math.max(9,cs*.55)}" font-weight="700" fill="${on?'var(--y)':'var(--tx)'}">R${esc(rn)}</text></g>`; });
+  pres.forEach((pn,j)=>{ const lp=P(j*GX+.5,NY*GY-.2,0); g+=`<text x="${lp[0]}" y="${lp[1]+cs*.55}" text-anchor="middle" font-size="${Math.max(7,cs*.42)}" fill="var(--mu)">${esc(pn)}</text>`; });
+  cells.forEach(({o,x,y,z})=>{ if(o.vazio){ g+=`<polygon points="${pt([P(x,y+1,z),P(x+1,y+1,z),P(x+1,y+1,z+1),P(x,y+1,z+1)])}" fill="none" stroke="var(--ln)" stroke-width=".4" opacity=".7"/><polygon points="${pt([P(x+1,y,z),P(x+1,y+1,z),P(x+1,y+1,z+1),P(x+1,y,z+1)])}" fill="none" stroke="var(--ln)" stroke-width=".4" opacity=".7"/>`; return; }
+   const t=Math.sqrt(val(o)/mx), on=sel.pd===o.pd||sel.ru===o.ru;
+   const top=[P(x,y,z+1),P(x+1,y,z+1),P(x+1,y+1,z+1),P(x,y+1,z+1)], lf=[P(x,y+1,z),P(x+1,y+1,z),P(x+1,y+1,z+1),P(x,y+1,z+1)], rt=[P(x+1,y,z),P(x+1,y+1,z),P(x+1,y+1,z+1),P(x+1,y,z+1)];
+   const sk=on?'var(--tx)':'rgba(0,0,0,.35)', sw=on?1.1:.5;
+   g+=`<g class="wh-c" data-k="pd" data-v="${esc(o.pd)}" style="cursor:pointer"><title>${esc(o.ru)} · Prédio ${esc(o.pn)} · Nível ${esc(o.nn)}: ${N(o.q)} peças · ${N(o.it.size)} ${o.it.size===1?'item':'itens'}</title><polygon points="${pt(lf)}" fill="${cor(t,22)}" stroke="${sk}" stroke-width="${sw}"/><polygon points="${pt(rt)}" fill="${cor(t,38)}" stroke="${sk}" stroke-width="${sw}"/><polygon points="${pt(top)}" fill="${cor(t,0)}" stroke="${sk}" stroke-width="${sw}"/></g>`; });
+  const hh=NZ*lh, xs=[], ys=[];
+  [[-2.4,-.3,0],[ext[0]+.1,-.3,0],[-2.4,NY*GY+.3,0],[ext[0]+.1,NY*GY+.3,0],[-.3,-.3,NZ],[ext[0]+.1,-.3,NZ]].forEach(([a,b,z])=>{ const p=P(a,b,z); xs.push(p[0]); ys.push(p[1]); });
+  const lbY=P(0,NY*GY,0)[1]+cs*1.2; ys.push(lbY);
+  const x0=Math.min(...xs)-14, x1=Math.max(...xs)+14, y0=Math.min(...ys)-10, y1=Math.max(...ys)+10, w=x1-x0, h=y1-y0;
+  const tot=L.reduce((a,r)=>a+r.q,0), pos=cel.size;
+  out+=`<div style="margin-bottom:1rem"><p class="pt" style="margin:.2rem 0 .4rem"><b>Filial ${esc(lj)}</b> · ${N(tot)} peças em ${N(L.length)} itens × posições · ${N(NY)} ruas · ${N(NX)} prédios · ${N(NZ)} níveis · ${N(pos)} células ocupadas</p><div style="overflow:auto"><svg class="wh3" viewBox="${x0.toFixed(1)} ${y0.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}" style="width:100%;min-width:${Math.min(w,900).toFixed(0)}px;max-width:${Math.max(w*1.6,560).toFixed(0)}px;height:auto;display:block;margin:0 auto" role="img" aria-label="Armazém em 3D da filial ${esc(lj)}">${g}</svg></div></div>`;
+ });
+ const un=mode==='it'?'itens':'peças';
+ el.innerHTML=out+`<div style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;color:var(--mu);font-size:.78rem"><span>Menos ${un}</span><span style="display:inline-block;width:9rem;height:.6rem;border-radius:4px;background:linear-gradient(90deg,color-mix(in srgb,var(--y) 22%,var(--s2)),var(--y))"></span><span>Mais ${un}</span><span>· altura = nível · fileira = rua · coluna = prédio · clique num bloco para filtrar o prédio, ou na rua (R…) para filtrar a rua</span>${semEnd?`<span>· ${N(semEnd)} ${semEnd===1?'peça sem endereço não aparece':'peças sem endereço não aparecem'}</span>`:''}</div>`;
+}
+
 function pareto(tab,c,el){
  const{all,sel}=agg(tab,c),tot=all.reduce((a,x)=>a+x[1],0),f=c.fmt||N;
  if(!tot){el.innerHTML='<p class="mu">Nada para mostrar com esses filtros.</p>';return}
@@ -3280,7 +3323,7 @@ function pareto(tab,c,el){
  s+=`<line class="r80" x1="${L}" x2="${W-R}" y1="${y(80)}" y2="${y(80)}"/><polyline class="ln" points="${sh.map((r,i)=>`${L+sl*i+sl/2},${y(r.cum)}`).join(' ')}"/>`+sh.map((r,i)=>`<circle class="dot" cx="${L+sl*i+sl/2}" cy="${y(r.cum)}" r="2.6"/>`).join('')+sh.map((r,i)=>`<text class="cu" x="${L+sl*i+sl/2}" y="${y(r.cum)-7}">${Math.round(r.cum)}%</text>`).join('');
  el.innerHTML=`<p class="pt"><b>${n80} de ${rows.length}</b> ${c.nm||'itens'} (${PCT(n80,rows.length)}) respondem por <b>${PCT(rows[n80-1].cum,100)}</b> do total de <b>${f(tot)}</b>. Barras amarelas = esse grupo; os números nas barras são os valores e os da linha, o % acumulado.</p><div class="pa" style="overflow-x:auto;-webkit-overflow-scrolling:touch"><svg viewBox="0 0 ${W} ${H}" style="min-width:min(${W}px,100%);width:100%;height:auto" role="img" aria-label="${esc(c.t)}">${s}</svg></div>`;
 }
-const draw=(tab,c0,el)=>{ const c=c0.kf?{...c0,k:c0.kf()}:c0; return c.heat?heat(el):c.type=='donut'?donut(tab,c,el):c.type=='col'?cols(tab,c,el):c.type=='pareto'?pareto(tab,c,el):bars(tab,c,el)};
+const draw=(tab,c0,el)=>{ const c=c0; return c.type=='wh3d'?warehouse3d(tab,c,el):c.heat?heat(el):c.type=='donut'?donut(tab,c,el):c.type=='col'?cols(tab,c,el):c.type=='pareto'?pareto(tab,c,el):bars(tab,c,el)};
 const uniq=k=>[...new Set(D.inv.map(r=>r[k]))].sort((a,b)=>a-b);
 function heat(el){
  const s=S.inv,m={},R=uniq('ru'),C=uniq('pr');
@@ -3337,7 +3380,7 @@ function render(){
  $('#e-kp').innerHTML=(t.note?`<p class="nt">${t.note()}</p>`:'')+kpiHtml(t.kpi(rs));
  t.ch.forEach((c,i)=>{const el=$('#c'+i);draw(cur,c,el)});
  document.querySelectorAll('[data-hm]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.hm==hm));
- document.querySelectorAll('[data-eix]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.eix==(S.sp.eix||'ru')));
+ document.querySelectorAll('[data-wm]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.wm==(S.sp.wm||'q')));
  if(cur==='dv'){ const ev=dvEvoHtml();
   $('#e-tb').innerHTML=(ev?dvBloco('evo',1,'Evolução — relatório da Erica × pedido de hoje','o que estava no relatório da Erica e o que está no pedido hoje, com a redução por produto',ev):'')+
    dvBloco('lista',2,'Divergências de estoque — lista atual','itens do pedido de divergência de hoje, com saldo ERP/WMS, locações e classe 80/20',tableHtml(rs)); }
@@ -3600,7 +3643,7 @@ function go(tab){
  if(ng){$('#e-tb').innerHTML='';$('#e-kp').innerHTML='';return comFiltroGeral(bootNeg)}
  if(ip){$('#e-tb').innerHTML='';$('#e-kp').innerHTML='';return bootInvPlan()}
  buildFilters();
- $('#ch').innerHTML=TB[tab].ch.map((c,i)=>`<article class="pn${c.heat||c.type=='pareto'?' w2':''}" data-tab="${tab}"><h3>${c.t}${c.eix?'<span class="seg">'+[['ru','Rua'],['pd','Prédio'],['nv','Nível'],['wp','Endereço']].map(([v,l])=>`<button type="button" data-eix="${v}">${l}</button>`).join('')+'</span>':''}${c.heat?'<span class="seg"><button type="button" data-hm="sku">Endereços</button><button type="button" data-hm="pcs">Peças</button></span>':''}</h3><div id="c${i}"></div></article>`).join('');
+ $('#ch').innerHTML=TB[tab].ch.map((c,i)=>`<article class="pn${c.heat||c.type=='pareto'||c.wh?' w2':''}" data-tab="${tab}"><h3>${c.t}${c.wh?'<span class="seg">'+[['q','Peças'],['it','Itens']].map(([v,l])=>`<button type="button" data-wm="${v}">${l}</button>`).join('')+'</span>':''}${c.heat?'<span class="seg"><button type="button" data-hm="sku">Endereços</button><button type="button" data-hm="pcs">Peças</button></span>':''}</h3><div id="c${i}"></div></article>`).join('');
  render();
  if(tab==='dv') painelPedDiv();
 }
@@ -4732,7 +4775,7 @@ document.addEventListener('click',e=>{
  if(b=t.closest('[data-v]'))return toggle(b.closest('.pn').dataset.tab,b.dataset.k,b.dataset.v);
  if(b=t.closest('.hc')){const s=S.inv,on=s.sel.ru==b.dataset.r&&s.sel.pr==b.dataset.c;s.sel.ru=on?'':b.dataset.r;s.sel.pr=on?'':b.dataset.c;s.pg=0;syncFilters();return render()}
  if(b=t.closest('[data-hm]')){hm=b.dataset.hm;return render()}
- if(b=t.closest('[data-eix]')){ ['ru','pd','nv','wp'].forEach(k=>{ delete S.sp.sel[k]; }); S.sp.eix=b.dataset.eix; S.sp.pg=0; return render() }
+ if(b=t.closest('[data-wm]')){ S.sp.wm=b.dataset.wm; return render() }
  if(t.closest('#tb-hide')){ S.sp.hide=!S.sp.hide; return render() }
  if(b=t.closest('th[data-s]')){const s=S[cur],k=b.dataset.s;s.so=s.so&&s.so[0]==k?[k,-s.so[1]]:[k,1];return render()}
  if(b=t.closest('[data-pg]')){S[cur].pg+=+b.dataset.pg;render();return $('#e-tb').scrollIntoView({block:'nearest'})}
