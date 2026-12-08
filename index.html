@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261208-1713">
+<meta name="version" content="20261208-1723">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -294,6 +294,7 @@ th.gs{cursor:pointer;user-select:none}th.gs:hover{color:var(--yt)}.gs-ind{color:
 .lgd button:hover,.lgd button.on{background:var(--s2)}.lgd button.on{box-shadow:inset 3px 0 var(--y)}.lgd i{width:.75rem;height:.75rem;border-radius:2px}
 .lgd b{font-variant-numeric:tabular-nums;font-size:.83rem;font-weight:800}
 /* tabela */
+.tw-st{max-height:70vh;overflow:auto}.tw-st th,.rm-w th{position:sticky;top:0;z-index:2}.rm-w tfoot th{top:auto;bottom:0}
 .tbl{background:var(--sf);border:1px solid var(--ln);border-radius:var(--r);overflow:hidden;margin-top:.75rem}
 .tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.86rem}
 th{background:var(--s2);text-align:left;white-space:nowrap}th button{border:0;background:none;padding:.55rem .75rem;font-weight:700;width:100%;text-align:inherit}
@@ -3001,7 +3002,8 @@ function renderItensTab(dash){
 // ═══════════════════════════════════════════════════════
 function unificarEstoque(D){
   const SW=window._SW, grupos=new Map(), ordem=[];
-  const ruaDe=l=>{ const m=String(l||'').match(/^([^-\s]+)-/); return m?m[1]:'Sem cadastro'; };
+  const pEnd=l=>{ const t=String(l==null?'':l).trim(); if(!t||t==='(sem endereço)') return {ru:'Sem endereço',pd:'Sem endereço',nv:'Sem endereço',en:'Sem endereço'};
+   const p=t.split('-').map(x=>x.trim()); const ru='Rua '+p[0], pd=p.length>1?ru+' · Prédio '+p[1]:ru+' · sem prédio', nv=p.length>2?'Nível '+p[2]:'Sem nível'; return {ru,pd,nv,en:t}; };
   (D.sp||[]).forEach(r=>{ const k=_swKey(r.lj,r.r); let g=grupos.get(k);
     if(!g){ g={k,lj:r.lj,ref:r.r,c:r.c,d:r.d,m:r.m,cu:r.cu||0,cv:r.cv,erp:[]}; grupos.set(k,g); ordem.push(g); }
     g.erp.push({l:r.l||'',s:Number(r.s)||0}); if(!g.cu&&r.cu) g.cu=r.cu; if(!g.cv&&r.cv) g.cv=r.cv; if(!g.m&&r.m) g.m=r.m; if(!g.d&&r.d) g.d=r.d; });
@@ -3021,7 +3023,7 @@ function unificarEstoque(D){
     for(let i=0;i<n;i++){
       const e=g.erp[i], w=wl[i], q=w?w[1]:0, sv=e?e.s:0;
       out.push({_u:1,_k:g.k,_n:i===0?1:0,_soWms:!!g.soWms,_hl:hl,_nl:nl,lj:g.lj,r:g.ref,c:g.c,cw:o?o.cw||'':'',d:g.d||'',m:g.m||'Sem marca',
-        l:e?e.l:'',hasE:!!e,s:sv,wp:w?w[0]:'',hasW:!!w,q,ru:w?ruaDe(w[0]):'',cu,ve:sv*cu,vw:q*cu,
+        l:e?e.l:'',hasE:!!e,s:sv,wp:w?w[0]:'',hasW:!!w,q,ru:w?pEnd(w[0]).ru:'',pd:w?pEnd(w[0]).pd:'',nv:w?pEnd(w[0]).nv:'',cu,ve:sv*cu,vw:q*cu,
         wx:st,lcu,tl,tq,adif:temW?Math.abs(tq-tl):0,dif:i===0&&temW?tq-tl:null,
         c2:g.soWms?'Só no WMS (sem cadastro no ERP)':g.cv?'Com 1ª conversão':'Sem 1ª conversão',fs});
     }
@@ -3067,7 +3069,7 @@ function resumoMarcaHtml(rs){
  const tot=A.reduce((t,o)=>({s:t.s+o.s,q:t.q+o.q,ve:t.ve+o.ve,vw:t.vw+o.vw,it:t.it+o.it.size,dif:t.dif+o.dif.size,sl:t.sl+o.sl.size}),{s:0,q:0,ve:0,vw:0,it:0,dif:0,sl:0});
  const dc=v=>v?`<b style="color:${v>0?'var(--y)':'var(--bad)'}">${v>0?'+':''}${N(v)}</b>`:'<span class="mu">—</span>';
  return `<article class="pn w2" data-tab="sp" style="margin-bottom:.8rem"><h3>Resumo por marca <small style="font-weight:400;color:var(--mu)">— ${N(A.length)} marcas · clique na marca para filtrar · ordenado pelo valor</small> <button type="button" class="bt" id="rm-xl" style="float:right;font-size:.75rem;padding:.2rem .6rem">Exportar Excel</button></h3>`+
- `<div style="max-height:19rem;overflow:auto"><table class="t" style="width:100%"><thead><tr><th>Marca</th><th class="r">Itens</th><th class="r">Saldo ERP</th><th class="r">Saldo WMS</th><th class="r">Dif. (pç)</th><th class="r">Valor ERP</th><th class="r">Valor WMS</th><th class="r">Itens c/ dif.</th><th class="r">Sem locação ERP</th></tr></thead><tbody>`+
+ `<div class="rm-w" style="max-height:19rem;overflow:auto"><table class="t" style="width:100%"><thead><tr><th>Marca</th><th class="r">Itens</th><th class="r">Saldo ERP</th><th class="r">Saldo WMS</th><th class="r">Dif. (pç)</th><th class="r">Valor ERP</th><th class="r">Valor WMS</th><th class="r">Itens c/ dif.</th><th class="r">Sem locação ERP</th></tr></thead><tbody>`+
  A.map(o=>`<tr data-k="m" data-v="${esc(o.m)}" style="cursor:pointer"><td><b>${esc(o.m)}</b></td><td class="r">${N(o.it.size)}</td><td class="r">${N(o.s)}</td><td class="r">${N(o.q)}</td><td class="r">${dc(o.q-o.s)}</td><td class="r">${BRL(o.ve)}</td><td class="r">${BRL(o.vw)}</td><td class="r">${o.dif.size?N(o.dif.size):'<span class="mu">—</span>'}</td><td class="r">${o.sl.size?N(o.sl.size):'<span class="mu">—</span>'}</td></tr>`).join('')+
  `</tbody><tfoot><tr><th>Total</th><th class="r">${N(tot.it)}</th><th class="r">${N(tot.s)}</th><th class="r">${N(tot.q)}</th><th class="r">${dc(tot.q-tot.s)}</th><th class="r">${BRL(tot.ve)}</th><th class="r">${BRL(tot.vw)}</th><th class="r">${N(tot.dif)}</th><th class="r">${N(tot.sl)}</th></tr></tfoot></table></div></article>`;
 }
@@ -3118,7 +3120,7 @@ sp:{n:'Estoque ERP × WMS',rows:unificarEstoque(D),s:['c','r','cw','d','m','l','
   {t:'WMS × ERP — situação dos itens',k:'wx',dist:1,type:'donut',col:{[WX[0]]:'var(--ok)',[WX[1]]:'var(--y)',[WX[2]]:'#e8a13a',[WX[3]]:'var(--bad)',[WX[4]]:'#5aa9ff','Sem dados do WMS':'#8d8c85'},u:'itens'},
   {t:'Locação dos itens — ERP × WMS',k:'lcu',dist:1,type:'donut',col:{'ERP e WMS':'var(--ok)','Só ERP':'var(--y)','Só WMS':'#5aa9ff','Sem locação':'var(--bad)'},u:'itens'},
   {t:'Maiores diferenças por marca (peças)',k:'m',v:'adif',dist:1,nz:1,pr:0,top:12,nm:'marcas'},
-  {t:'Peças no WMS por rua',k:'ru',v:'q',nz:1,pr:0,top:15,nm:'ruas'}
+  {t:'Peças no WMS por localização',eix:1,kf:()=>S.sp.eix||'ru',v:'q',nz:1,pr:0,top:15,nm:'localizações'}
  ]},
 dv:{n:'Divergências',rows:D.dv,s:['p','d','m','ped'],ph:'Buscar produto, descrição, marca ou pedido',
  f:[['st','Situação do saldo']],
@@ -3274,11 +3276,11 @@ function pareto(tab,c,el){
  const lab=k=>{k=String(c.lab?c.lab(k):k);return esc(k.length>16?k.slice(0,15)+'…':k)};
  let s=[0,20,40,60,80,100].map(p=>`<line class="gl" x1="${L}" x2="${W-R}" y1="${y(p)}" y2="${y(p)}"/><text x="${L-6}" y="${y(p)+3}" text-anchor="end">${c.fmt===BRL?(window._valHide?'••':'R$ '+short(tot*p/100)):short(tot*p/100)}</text><text x="${W-R+6}" y="${y(p)+3}">${p}%</text>`).join('');
  s+=sh.map((r,i)=>{const x=L+sl*i,p=r.v/tot*100,bh=ph*p/100,vt=`<text class="v${bh>=16?' vi':''}" x="${x+sl/2}" y="${bh>=16?y(p)+11:y(p)-3}">${c.fmt===BRL?(window._valHide?'••':short(r.v)):N(r.v)}</text>`;
-  return`<g class="pb" data-k="${c.k}" data-v="${esc(r.k)}"><title>${esc(r.k)}: ${f(r.v)} (${PCT(r.v,tot)}) · acumulado ${PCT(r.cum,100)}</title><rect x="${x}" y="${T}" width="${sl}" height="${ph}" fill="transparent"/><rect class="bx${i<n80?'':' o'}${String(r.k)===sel?' on':''}" x="${x+sl*.19}" y="${y(p)}" width="${sl*.62}" height="${ph*p/100}"/>${vt}<text transform="translate(${x+sl/2+3},${H-B+12}) rotate(-45)" text-anchor="end">${lab(r.k)}</text></g>`}).join('');
+  return`<g class="pb" data-k="${c.k}" data-v="${esc(r.k)}"><title>${esc(r.k)}: ${f(r.v)} (${PCT(r.v,tot)}) · acumulado ${PCT(r.cum,100)}</title><rect x="${x}" y="${T}" width="${sl}" height="${ph}" fill="transparent"/><rect class="bx${i<n80?'':' o'}${String(r.k)===sel?' on':''}" x="${x+sl*.19}" y="${y(p)}" width="${sl*.62}" height="${Math.max(0,ph*p/100)}"/>${vt}<text transform="translate(${x+sl/2+3},${H-B+12}) rotate(-45)" text-anchor="end">${lab(r.k)}</text></g>`}).join('');
  s+=`<line class="r80" x1="${L}" x2="${W-R}" y1="${y(80)}" y2="${y(80)}"/><polyline class="ln" points="${sh.map((r,i)=>`${L+sl*i+sl/2},${y(r.cum)}`).join(' ')}"/>`+sh.map((r,i)=>`<circle class="dot" cx="${L+sl*i+sl/2}" cy="${y(r.cum)}" r="2.6"/>`).join('')+sh.map((r,i)=>`<text class="cu" x="${L+sl*i+sl/2}" y="${y(r.cum)-7}">${Math.round(r.cum)}%</text>`).join('');
  el.innerHTML=`<p class="pt"><b>${n80} de ${rows.length}</b> ${c.nm||'itens'} (${PCT(n80,rows.length)}) respondem por <b>${PCT(rows[n80-1].cum,100)}</b> do total de <b>${f(tot)}</b>. Barras amarelas = esse grupo; os números nas barras são os valores e os da linha, o % acumulado.</p><div class="pa" style="overflow-x:auto;-webkit-overflow-scrolling:touch"><svg viewBox="0 0 ${W} ${H}" style="min-width:min(${W}px,100%);width:100%;height:auto" role="img" aria-label="${esc(c.t)}">${s}</svg></div>`;
 }
-const draw=(tab,c,el)=>c.heat?heat(el):c.type=='donut'?donut(tab,c,el):c.type=='col'?cols(tab,c,el):c.type=='pareto'?pareto(tab,c,el):bars(tab,c,el);
+const draw=(tab,c0,el)=>{ const c=c0.kf?{...c0,k:c0.kf()}:c0; return c.heat?heat(el):c.type=='donut'?donut(tab,c,el):c.type=='col'?cols(tab,c,el):c.type=='pareto'?pareto(tab,c,el):bars(tab,c,el)};
 const uniq=k=>[...new Set(D.inv.map(r=>r[k]))].sort((a,b)=>a-b);
 function heat(el){
  const s=S.inv,m={},R=uniq('ru'),C=uniq('pr');
@@ -3296,7 +3298,7 @@ function tableHtml(rs){
  const head=t.col.map(([k,l,a,f,sk])=>{const key=sk||k,on=s.so&&s.so[0]==key;
   return`<th class="${a||''}" data-s="${key}" aria-sort="${on?(s.so[1]>0?'ascending':'descending'):'none'}"><button type="button">${l}<span>${on?(s.so[1]>0?'▲':'▼'):''}</span></button></th>`}).join('');
  const body=rs.slice(from,from+P).map(r=>'<tr>'+t.col.map(([k,l,a,f])=>`<td class="${a||''}">${f?f(r):esc(r[k])}</td>`).join('')+'</tr>').join('');
- return`<div class="tw"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`+
+ return`<div class="tw${cur==='sp'?' tw-st':''}"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`+
   (rs.length?'':'<p class="emp">Nenhum item com esses filtros. Use “Limpar filtros” para voltar à lista completa.</p>')+
   `<div class="pg"><span>${rs.length?`${N(from+1)}–${N(Math.min(from+P,rs.length))} de ${N(rs.length)}`:'0 itens'}</span><div><button class="bt" data-pg="-1" ${s.pg<1?'disabled':''}>Anterior</button><button class="bt" data-pg="1" ${s.pg>=pages-1?'disabled':''}>Próxima</button></div></div>`;
 }
@@ -3335,10 +3337,11 @@ function render(){
  $('#e-kp').innerHTML=(t.note?`<p class="nt">${t.note()}</p>`:'')+kpiHtml(t.kpi(rs));
  t.ch.forEach((c,i)=>{const el=$('#c'+i);draw(cur,c,el)});
  document.querySelectorAll('[data-hm]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.hm==hm));
+ document.querySelectorAll('[data-eix]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.eix==(S.sp.eix||'ru')));
  if(cur==='dv'){ const ev=dvEvoHtml();
   $('#e-tb').innerHTML=(ev?dvBloco('evo',1,'Evolução — relatório da Erica × pedido de hoje','o que estava no relatório da Erica e o que está no pedido hoje, com a redução por produto',ev):'')+
    dvBloco('lista',2,'Divergências de estoque — lista atual','itens do pedido de divergência de hoje, com saldo ERP/WMS, locações e classe 80/20',tableHtml(rs)); }
- else if(cur==='sp'){ $('#e-tb').innerHTML=resumoMarcaHtml(rs)+tableHtml(rs);
+ else if(cur==='sp'){ const hd=!!S.sp.hide; $('#e-tb').innerHTML=`<div style="display:flex;justify-content:flex-end;padding:.2rem 0 .6rem"><button type="button" class="bt" id="tb-hide" aria-pressed="${hd}" style="font-size:.8rem">${hd?'▸ Mostrar tabelas':'▾ Ocultar tabelas'}</button></div>`+(hd?'':resumoMarcaHtml(rs)+tableHtml(rs));
   const bx=document.getElementById('rm-xl'); if(bx) bx.onclick=()=>{ const q=v=>'"'+String(v).replace(/"/g,'""')+'"'; const g=new Map(); rs.forEach(r=>{ const m=r.m||'Sem marca'; let o=g.get(m); if(!o){ o={it:new Set(),s:0,q:0,ve:0,vw:0}; g.set(m,o);} o.it.add(r._k); o.s+=r.s||0; o.q+=r.q||0; o.ve+=r.ve||0; o.vw+=r.vw||0; });
    const L=[['Marca','Itens','Saldo ERP','Saldo WMS','Dif. (pç)','Valor ERP','Valor WMS'],...[...g].sort((a,b)=>(b[1].ve+b[1].vw)-(a[1].ve+a[1].vw)).map(([m,o])=>[m,o.it.size,o.s,o.q,o.q-o.s,o.ve.toFixed(2).replace('.',','),o.vw.toFixed(2).replace('.',',')])];
    const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\ufeff'+L.map(l=>l.map(q).join(';')).join('\n')],{type:'text/csv;charset=utf-8'})); a.download='estoque-resumo-por-marca.csv'; a.click(); URL.revokeObjectURL(a.href); }; }
@@ -3597,7 +3600,7 @@ function go(tab){
  if(ng){$('#e-tb').innerHTML='';$('#e-kp').innerHTML='';return comFiltroGeral(bootNeg)}
  if(ip){$('#e-tb').innerHTML='';$('#e-kp').innerHTML='';return bootInvPlan()}
  buildFilters();
- $('#ch').innerHTML=TB[tab].ch.map((c,i)=>`<article class="pn${c.heat||c.type=='pareto'?' w2':''}" data-tab="${tab}"><h3>${c.t}${c.heat?'<span class="seg"><button type="button" data-hm="sku">Endereços</button><button type="button" data-hm="pcs">Peças</button></span>':''}</h3><div id="c${i}"></div></article>`).join('');
+ $('#ch').innerHTML=TB[tab].ch.map((c,i)=>`<article class="pn${c.heat||c.type=='pareto'?' w2':''}" data-tab="${tab}"><h3>${c.t}${c.eix?'<span class="seg">'+[['ru','Rua'],['pd','Prédio'],['nv','Nível'],['wp','Endereço']].map(([v,l])=>`<button type="button" data-eix="${v}">${l}</button>`).join('')+'</span>':''}${c.heat?'<span class="seg"><button type="button" data-hm="sku">Endereços</button><button type="button" data-hm="pcs">Peças</button></span>':''}</h3><div id="c${i}"></div></article>`).join('');
  render();
  if(tab==='dv') painelPedDiv();
 }
@@ -4729,6 +4732,8 @@ document.addEventListener('click',e=>{
  if(b=t.closest('[data-v]'))return toggle(b.closest('.pn').dataset.tab,b.dataset.k,b.dataset.v);
  if(b=t.closest('.hc')){const s=S.inv,on=s.sel.ru==b.dataset.r&&s.sel.pr==b.dataset.c;s.sel.ru=on?'':b.dataset.r;s.sel.pr=on?'':b.dataset.c;s.pg=0;syncFilters();return render()}
  if(b=t.closest('[data-hm]')){hm=b.dataset.hm;return render()}
+ if(b=t.closest('[data-eix]')){ ['ru','pd','nv','wp'].forEach(k=>{ delete S.sp.sel[k]; }); S.sp.eix=b.dataset.eix; S.sp.pg=0; return render() }
+ if(t.closest('#tb-hide')){ S.sp.hide=!S.sp.hide; return render() }
  if(b=t.closest('th[data-s]')){const s=S[cur],k=b.dataset.s;s.so=s.so&&s.so[0]==k?[k,-s.so[1]]:[k,1];return render()}
  if(b=t.closest('[data-pg]')){S[cur].pg+=+b.dataset.pg;render();return $('#e-tb').scrollIntoView({block:'nearest'})}
  if(t.closest('#clr')){S[cur]={q:'',sel:{},so:S[cur].so,pg:0};syncFilters();return render()}
