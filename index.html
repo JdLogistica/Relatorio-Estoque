@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261208-2216">
+<meta name="version" content="20261208-2226">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -3069,7 +3069,7 @@ function resumoMarcaHtml(rs){
  const A=[...g.values()].sort((a,b)=>(b.ve+b.vw)-(a.ve+a.vw)); if(!A.length) return '';
  const tot=A.reduce((t,o)=>({s:t.s+o.s,q:t.q+o.q,ve:t.ve+o.ve,vw:t.vw+o.vw,it:t.it+o.it.size,dif:t.dif+o.dif.size,sl:t.sl+o.sl.size}),{s:0,q:0,ve:0,vw:0,it:0,dif:0,sl:0});
  const dc=v=>v?`<b style="color:${v>0?'var(--y)':'var(--bad)'}">${v>0?'+':''}${N(v)}</b>`:'<span class="mu">—</span>';
- return `<article class="pn w2" data-tab="sp" style="margin-bottom:.8rem"><h3>Resumo por marca <small style="font-weight:400;color:var(--mu)">— ${N(A.length)} marcas · clique na marca para filtrar · ordenado pelo valor</small> <button type="button" class="bt" id="rm-xl" style="float:right;font-size:.75rem;padding:.2rem .6rem">Exportar Excel</button></h3>`+
+ return `<article class="pn w2" data-tab="sp" style="margin-bottom:.8rem"><h3 style="font-weight:400;font-size:.8rem;color:var(--mu)">${N(A.length)} marcas · clique na marca para filtrar · ordenado pelo valor <button type="button" class="bt" id="rm-xl" style="float:right;font-size:.75rem;padding:.2rem .6rem">Exportar Excel</button></h3>`+
  `<div class="rm-w" style="max-height:19rem;overflow:auto"><table class="t" style="width:100%"><thead><tr><th>Marca</th><th class="r">Itens</th><th class="r">Saldo ERP</th><th class="r">Saldo WMS</th><th class="r">Dif. (pç)</th><th class="r">Valor ERP</th><th class="r">Valor WMS</th><th class="r">Itens c/ dif.</th><th class="r">Sem locação ERP</th></tr></thead><tbody>`+
  A.map(o=>`<tr data-k="m" data-v="${esc(o.m)}" style="cursor:pointer"><td><b>${esc(o.m)}</b></td><td class="r">${N(o.it.size)}</td><td class="r">${N(o.s)}</td><td class="r">${N(o.q)}</td><td class="r">${dc(o.q-o.s)}</td><td class="r">${BRL(o.ve)}</td><td class="r">${BRL(o.vw)}</td><td class="r">${o.dif.size?N(o.dif.size):'<span class="mu">—</span>'}</td><td class="r">${o.sl.size?N(o.sl.size):'<span class="mu">—</span>'}</td></tr>`).join('')+
  `</tbody><tfoot><tr><th>Total</th><th class="r">${N(tot.it)}</th><th class="r">${N(tot.s)}</th><th class="r">${N(tot.q)}</th><th class="r">${dc(tot.q-tot.s)}</th><th class="r">${BRL(tot.ve)}</th><th class="r">${BRL(tot.vw)}</th><th class="r">${N(tot.dif)}</th><th class="r">${N(tot.sl)}</th></tr></tfoot></table></div></article>`;
@@ -3274,17 +3274,24 @@ function warehouse3d(tab,c,el){
  const rs=all.filter(r=>r.rn!==''&&r.rn!=null&&r.ru!=='Sem endereço'), semEnd=all.filter(r=>r.ru==='Sem endereço').reduce((a,r)=>a+r.q,0);
  window._whRedraw=()=>warehouse3d(tab,c,el);
  if(!window._whBound){ window._whBound=1; let dr=null,raf=0;
-  document.addEventListener('pointerdown',e=>{ const sv=e.target.closest&&e.target.closest('svg.wh3'); if(!sv||e.button>0) return; dr={id:e.pointerId,host:sv.closest('.pn'),x:e.clientX,y:e.clientY,a:S.sp.wa==null?35:S.sp.wa,t:S.sp.wt==null?35:S.sp.wt,m:0}; window._whMoved=false; });
-  document.addEventListener('pointermove',e=>{ if(!dr) return; const dx=e.clientX-dr.x, dy=e.clientY-dr.y; if(!dr.m&&Math.abs(dx)+Math.abs(dy)>5){ dr.m=1; window._whMoved=true; try{ dr.host&&dr.host.setPointerCapture(dr.id); }catch(_){} } if(!dr.m) return; S.sp.wa=((dr.a+dx*.6)%360+360)%360; S.sp.wt=Math.max(10,Math.min(80,dr.t+dy*.3)); if(!raf) raf=requestAnimationFrame(()=>{ raf=0; window._whRedraw&&window._whRedraw(); }); });
+  document.addEventListener('pointerdown',e=>{ const sv=e.target.closest&&e.target.closest('svg.wh3'); if(!sv||e.button>0||pts.size>=2) return; dr={sh:e.shiftKey,sl:(sv.closest('.wh-sc')||{}).scrollLeft||0,st:(sv.closest('.wh-sc')||{}).scrollTop||0,id:e.pointerId,host:sv.closest('.pn'),x:e.clientX,y:e.clientY,a:S.sp.wa==null?35:S.sp.wa,t:S.sp.wt==null?35:S.sp.wt,m:0}; window._whMoved=false; });
+  document.addEventListener('pointermove',e=>{ if(!dr) return; const dx=e.clientX-dr.x, dy=e.clientY-dr.y; if(!dr.m&&Math.abs(dx)+Math.abs(dy)>5){ dr.m=1; window._whMoved=true; try{ dr.host&&dr.host.setPointerCapture(dr.id); }catch(_){} } if(!dr.m) return; if(dr.sh){ const sc=dr.host&&dr.host.querySelector('.wh-sc'); if(sc){ sc.scrollLeft=dr.sl-dx; sc.scrollTop=dr.st-dy; } return; } S.sp.wa=((dr.a+dx*.6)%360+360)%360; S.sp.wt=Math.max(10,Math.min(80,dr.t+dy*.3)); if(!raf) raf=requestAnimationFrame(()=>{ raf=0; window._whRedraw&&window._whRedraw(); }); });
+  const zoomTo=z=>{ S.sp.wz=Math.max(.6,Math.min(6,z)); if(!raf) raf=requestAnimationFrame(()=>{ raf=0; window._whRedraw&&window._whRedraw(); }); };
+  document.addEventListener('wheel',e=>{ if(!(e.ctrlKey||e.metaKey)) return; const sv=e.target.closest&&e.target.closest('svg.wh3'); if(!sv) return; e.preventDefault(); zoomTo((S.sp.wz||1)*Math.exp(-e.deltaY*.0025)); },{passive:false});
+  const pts=new Map(); let pz=null;
+  document.addEventListener('pointerdown',e=>{ if(!(e.target.closest&&e.target.closest('svg.wh3'))) return; pts.set(e.pointerId,[e.clientX,e.clientY]); if(pts.size===2){ const [a,b]=[...pts.values()]; pz={d:Math.hypot(a[0]-b[0],a[1]-b[1]),z:S.sp.wz||1}; dr=null; window._whMoved=true; } },true);
+  document.addEventListener('pointermove',e=>{ if(pts.has(e.pointerId)) pts.set(e.pointerId,[e.clientX,e.clientY]); if(pz&&pts.size===2){ const [a,b]=[...pts.values()]; zoomTo(pz.z*Math.hypot(a[0]-b[0],a[1]-b[1])/Math.max(1,pz.d)); } });
+  const solta=e=>{ pts.delete(e.pointerId); if(pts.size<2) pz=null; }; document.addEventListener('pointerup',solta); document.addEventListener('pointercancel',solta);
   const fim=()=>{ dr=null; setTimeout(()=>{ window._whMoved=false; },60); }; document.addEventListener('pointerup',fim); document.addEventListener('pointercancel',fim);
   document.addEventListener('click',e=>{ if(window._whMoved){ window._whMoved=false; e.stopPropagation(); e.preventDefault(); } },true); }
  if(!rs.length){ el.innerHTML='<p class="mu">Nada para mostrar com esses filtros.</p>'; return; }
+ const wz=S.sp.wz||1, oldSc=[...el.querySelectorAll('.wh-sc')].map(d=>[(d.scrollLeft+d.clientWidth/2)/Math.max(1,d.scrollWidth),(d.scrollTop+d.clientHeight/2)/Math.max(1,d.scrollHeight)]);
  const ang=S.sp.wa==null?35:S.sp.wa, tilt=S.sp.wt==null?35:S.sp.wt, hide=S.sp.whd||(S.sp.whd=new Set());
  const th=ang*Math.PI/180, co=Math.cos(th), si=Math.sin(th), Tt=tilt*Math.PI/180, kS=Math.sin(Tt), kH=Math.cos(Tt)*.9;
  const nat=(a,b)=>String(a).localeCompare(String(b),'pt-BR',{numeric:true});
  const lojas=[...new Set(rs.map(r=>r.lj))].sort(nat);
  const todasRuas=[...new Set(rs.map(r=>r.rn))].sort(nat);
- let out=`<div class="wh-bar" style="display:flex;flex-wrap:wrap;gap:.4rem .8rem;align-items:center;margin:.1rem 0 .6rem"><span class="seg"><button type="button" data-wr="-30" title="Girar para a esquerda">⟲ Girar</button><button type="button" data-wr="30" title="Girar para a direita">Girar ⟳</button><button type="button" data-wt="10" title="Ver de cima">▲ Inclinar</button><button type="button" data-wt="-10" title="Ver de lado">▼ Inclinar</button><button type="button" data-wreset="1">Reiniciar vista</button></span><span style="color:var(--mu);font-size:.76rem">arraste o armazém para girar</span></div>`+
+ let out=`<div class="wh-bar" style="display:flex;flex-wrap:wrap;gap:.4rem .8rem;align-items:center;margin:.1rem 0 .6rem"><span class="seg"><button type="button" data-wr="-30" title="Girar para a esquerda">⟲ Girar</button><button type="button" data-wr="30" title="Girar para a direita">Girar ⟳</button><button type="button" data-wt="10" title="Ver de cima">▲ Inclinar</button><button type="button" data-wt="-10" title="Ver de lado">▼ Inclinar</button><button type="button" data-wreset="1">Reiniciar vista</button></span><span class="seg"><button type="button" data-wz="-1" title="Afastar">－ Zoom</button><button type="button" data-wz="1" title="Aproximar">＋ Zoom</button><button type="button" data-wz="0" title="Ajustar à tela">Ajustar</button></span><span style="color:var(--mu);font-size:.76rem">zoom ${Math.round(wz*100)}% · arraste para girar · Shift+arrastar move · Ctrl+roda ou pinça dá zoom</span></div>`+
   `<div class="wh-bar" style="display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin:0 0 .7rem"><b style="font-size:.78rem">Ruas visíveis:</b><span class="seg" style="flex-wrap:wrap;gap:3px">${todasRuas.map(rn=>`<button type="button" data-whr="${esc(rn)}" aria-pressed="${!hide.has(rn)}" style="border-radius:6px">R${esc(rn)}</button>`).join('')}</span><button type="button" class="bt" data-whall="1" style="font-size:.74rem;padding:.2rem .6rem">Mostrar todas</button></div>`;
  lojas.forEach(lj=>{
   const L=rs.filter(r=>r.lj===lj), cel=new Map();
@@ -3321,10 +3328,11 @@ function warehouse3d(tab,c,el){
   if(cs>=11) pres.forEach((pn,j)=>{ const p=P(j*GX+.5,-.9,0); g+=`<text x="${p[0].toFixed(1)}" y="${(p[1]+3).toFixed(1)}" text-anchor="middle" font-size="${Math.max(7,cs*.4)}" fill="var(--mu)" style="${halo}">${esc(pn)}</text>`; });
   const W=2*Rr*cs, H0=-Rr*cs*kS-NZ*cs*kH-12, H1=Rr*cs*kS+12;
   const tot=L.reduce((a,r)=>a+r.q,0);
-  out+=`<div style="margin-bottom:1rem"><p class="pt" style="margin:.2rem 0 .4rem"><b>Filial ${esc(lj)}</b> · ${N(tot)} peças em ${N(L.length)} itens × posições · ${N(NY)} ruas (${N(vis.size)} visíveis) · ${N(NX)} prédios · ${N(NZ)} níveis · ${N(cel.size)} células ocupadas</p><div style="overflow:auto"><svg class="wh3" viewBox="${(-W/2).toFixed(1)} ${H0.toFixed(1)} ${W.toFixed(1)} ${(H1-H0).toFixed(1)}" style="width:100%;min-width:${Math.min(W,760).toFixed(0)}px;max-width:${Math.max(W*1.7,560).toFixed(0)}px;height:auto;display:block;margin:0 auto;cursor:grab;touch-action:none;user-select:none" role="img" aria-label="Armazém em 3D da filial ${esc(lj)}">${g}</svg></div></div>`;
+  out+=`<div style="margin-bottom:1rem"><p class="pt" style="margin:.2rem 0 .4rem"><b>Filial ${esc(lj)}</b> · ${N(tot)} peças em ${N(L.length)} itens × posições · ${N(NY)} ruas (${N(vis.size)} visíveis) · ${N(NX)} prédios · ${N(NZ)} níveis · ${N(cel.size)} células ocupadas</p><div class="wh-sc" style="overflow:auto;max-height:80vh"><svg class="wh3" viewBox="${(-W/2).toFixed(1)} ${H0.toFixed(1)} ${W.toFixed(1)} ${(H1-H0).toFixed(1)}" style="width:${(wz*100).toFixed(0)}%;min-width:${(Math.min(W,760)*wz).toFixed(0)}px;max-width:${(Math.max(W*1.7,560)*wz).toFixed(0)}px;height:auto;display:block;margin:0 auto;cursor:grab;touch-action:none;user-select:none" role="img" aria-label="Armazém em 3D da filial ${esc(lj)}">${g}</svg></div></div>`;
  });
  const un=mode==='it'?'itens':'peças';
  el.innerHTML=out+`<div style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;color:var(--mu);font-size:.78rem"><span>Menos ${un}</span><span style="display:inline-block;width:9rem;height:.6rem;border-radius:4px;background:linear-gradient(90deg,color-mix(in srgb,var(--y) 22%,var(--s2)),var(--y))"></span><span>Mais ${un}</span><span>· altura = nível · fileira = rua · coluna = prédio · clique num bloco para filtrar o prédio, ou na rua (R…) para filtrar a rua</span>${semEnd?`<span>· ${N(semEnd)} ${semEnd===1?'peça sem endereço não aparece':'peças sem endereço não aparecem'}</span>`:''}</div>`;
+ el.querySelectorAll('.wh-sc').forEach((d,i)=>{ const o=oldSc[i]||[.5,.5]; d.scrollLeft=o[0]*d.scrollWidth-d.clientWidth/2; d.scrollTop=o[1]*d.scrollHeight-d.clientHeight/2; });
 }
 
 function pareto(tab,c,el){
@@ -3402,7 +3410,9 @@ function render(){
  if(cur==='dv'){ const ev=dvEvoHtml();
   $('#e-tb').innerHTML=(ev?dvBloco('evo',1,'Evolução — relatório da Erica × pedido de hoje','o que estava no relatório da Erica e o que está no pedido hoje, com a redução por produto',ev):'')+
    dvBloco('lista',2,'Divergências de estoque — lista atual','itens do pedido de divergência de hoje, com saldo ERP/WMS, locações e classe 80/20',tableHtml(rs)); }
- else if(cur==='sp'){ const hd=!!S.sp.hide; $('#e-tb').innerHTML=`<div style="display:flex;justify-content:flex-end;padding:.2rem 0 .6rem"><button type="button" class="bt" id="tb-hide" aria-pressed="${hd}" style="font-size:.8rem">${hd?'▸ Mostrar tabelas':'▾ Ocultar tabelas'}</button></div>`+(hd?'':resumoMarcaHtml(rs)+tableHtml(rs));
+ else if(cur==='sp'){ const hr=!!S.sp.hideR, ht=!!S.sp.hideT;
+  const bar=(id,tt,h)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.2rem 0 .5rem"><b style="font-size:.9rem">${tt}</b><button type="button" class="bt" data-th="${id}" aria-pressed="${h}" style="font-size:.78rem">${h?'▸ Mostrar':'▾ Ocultar'}</button></div>`;
+  $('#e-tb').innerHTML=bar('R','Resumo por marca',hr)+(hr?'':resumoMarcaHtml(rs))+bar('T','Itens por locação (ERP × WMS)',ht)+(ht?'':tableHtml(rs));
   const bx=document.getElementById('rm-xl'); if(bx) bx.onclick=()=>{ const q=v=>'"'+String(v).replace(/"/g,'""')+'"'; const g=new Map(); rs.forEach(r=>{ const m=r.m||'Sem marca'; let o=g.get(m); if(!o){ o={it:new Set(),s:0,q:0,ve:0,vw:0}; g.set(m,o);} o.it.add(r._k); o.s+=r.s||0; o.q+=r.q||0; o.ve+=r.ve||0; o.vw+=r.vw||0; });
    const L=[['Marca','Itens','Saldo ERP','Saldo WMS','Dif. (pç)','Valor ERP','Valor WMS'],...[...g].sort((a,b)=>(b[1].ve+b[1].vw)-(a[1].ve+a[1].vw)).map(([m,o])=>[m,o.it.size,o.s,o.q,o.q-o.s,o.ve.toFixed(2).replace('.',','),o.vw.toFixed(2).replace('.',',')])];
    const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\ufeff'+L.map(l=>l.map(q).join(';')).join('\n')],{type:'text/csv;charset=utf-8'})); a.download='estoque-resumo-por-marca.csv'; a.click(); URL.revokeObjectURL(a.href); }; }
@@ -4796,10 +4806,11 @@ document.addEventListener('click',e=>{
  if(b=t.closest('[data-wm]')){ S.sp.wm=b.dataset.wm; return render() }
  if(b=t.closest('[data-wr]')){ S.sp.wa=((S.sp.wa==null?35:S.sp.wa)+(+b.dataset.wr)+360)%360; return window._whRedraw&&window._whRedraw() }
  if(b=t.closest('[data-wt]')){ S.sp.wt=Math.max(10,Math.min(80,(S.sp.wt==null?35:S.sp.wt)+(+b.dataset.wt))); return window._whRedraw&&window._whRedraw() }
- if(t.closest('[data-wreset]')){ S.sp.wa=35; S.sp.wt=35; return window._whRedraw&&window._whRedraw() }
+ if(b=t.closest('[data-wz]')){ const d=+b.dataset.wz; S.sp.wz=d===0?1:Math.max(.6,Math.min(6,(S.sp.wz||1)*(d>0?1.35:1/1.35))); return window._whRedraw&&window._whRedraw() }
+ if(t.closest('[data-wreset]')){ S.sp.wa=35; S.sp.wt=35; S.sp.wz=1; return window._whRedraw&&window._whRedraw() }
  if(b=t.closest('[data-whr]')){ const h=S.sp.whd||(S.sp.whd=new Set()), v=b.dataset.whr; h.has(v)?h.delete(v):h.add(v); return window._whRedraw&&window._whRedraw() }
  if(t.closest('[data-whall]')){ (S.sp.whd||(S.sp.whd=new Set())).clear(); return window._whRedraw&&window._whRedraw() }
- if(t.closest('#tb-hide')){ S.sp.hide=!S.sp.hide; return render() }
+ if(b=t.closest('[data-th]')){ const k='hide'+b.dataset.th; S.sp[k]=!S.sp[k]; return render() }
  if(b=t.closest('th[data-s]')){const s=S[cur],k=b.dataset.s;s.so=s.so&&s.so[0]==k?[k,-s.so[1]]:[k,1];return render()}
  if(b=t.closest('[data-pg]')){S[cur].pg+=+b.dataset.pg;render();return $('#e-tb').scrollIntoView({block:'nearest'})}
  if(t.closest('#clr')){S[cur]={q:'',sel:{},so:S[cur].so,pg:0};syncFilters();return render()}
