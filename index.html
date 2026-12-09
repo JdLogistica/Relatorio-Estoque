@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261209-1125">
+<meta name="version" content="20261209-1200">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -9041,23 +9041,25 @@ function desenhar(){
   const it=R.itensOk, es=R.estOk;
   const sub=(a,txt)=>a.length?txt:'';
   const GX=gExtra(R,k);
-  // situação dos pedidos válidos (não cancelados): separados, expedidos, parados e aguardando peça (saldo negativo)
-  const V=P.filter(r=>!r.canc), Ve=V.filter(r=>!r._soWms), isExp=r=>!!r.exp||/expedid/i.test(r.sit||''), isSep=r=>isExp(r)||!!(r.dt_sep_fim||r.hr_sep_fim);
-  const nSepP=Ve.filter(isSep).length, nExpP=Ve.filter(isExp).length, chV=new Set(V.map(r=>r.loja+'|'+r.id));
+  // pedidos não cancelados (VN); "válidos" = VN sem negativo e sem divergência
+  const VN=P.filter(r=>!r.canc), isExp=r=>!!r.exp||/expedid/i.test(r.sit||''), isSep=r=>isExp(r)||!!(r.dt_sep_fim||r.hr_sep_fim);
+  const chV=new Set(VN.map(r=>r.loja+'|'+r.id));
   const kNeg=es?new Set(R.NG.flatMap(r=>(r.pa||[]).map(p=>p.loja+'|'+p.pedido_id)).filter(x=>chV.has(x))):null;
   const pcV=(n,b)=>b?N1(n/b*100)+'%':'—';
   const nzG=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
   const dvNS=r=>/(^|[^A-Z])N(AO)? ?SEPARAR/.test(nzG(r.tp)), dvDE=r=>nzG(r.cli).includes('DIVERGENCIA DE ESTOQUE');
-  const vDv=new Map(); V.forEach(r=>{ if(dvNS(r)||dvDE(r)) vDv.set(r.loja+'|'+r.id,r); });
+  const vDv=new Map(); VN.forEach(r=>{ if(dvNS(r)||dvDE(r)) vDv.set(r.loja+'|'+r.id,r); });
   const nDvNS=[...vDv.values()].filter(dvNS).length, nDvDE=[...vDv.values()].filter(dvDE).length;
+  const V=VN.filter(r=>{ const c=r.loja+'|'+r.id; return !vDv.has(c)&&!(kNeg&&kNeg.has(c)); });
+  const Ve=V.filter(r=>!r._soWms), nSepP=Ve.filter(isSep).length, nExpP=Ve.filter(isExp).length;
   const H=GX.al+
    `<div class="g-sec">Pedidos</div>`+
    k('','📋 Total de pedidos',N(P.length),`${R.porLj(P)}${nCanc?' · '+N(nCanc)+' cancelados':''}${nSo?' · '+N(nSo)+' só no WMS':''}`,'p:ov')+
-   k('','✅ % separados',Ve.length?pcV(nSepP,Ve.length):'—',`${N(nSepP)} de ${N(Ve.length)} pedidos válidos já com a separação concluída`,'p:ov')+
+   k('','✅ % separados',Ve.length?pcV(nSepP,Ve.length):'—',`${N(nSepP)} de ${N(Ve.length)} pedidos válidos (sem negativo/divergência) já com a separação concluída`,'p:ov')+
    k('','🚚 % expedido',Ve.length?pcV(nExpP,Ve.length):'—',`${N(nExpP)} de ${N(Ve.length)} pedidos válidos expedidos · ${N(Ve.length-nExpP)} ainda em aberto`,'p:ov')+
-   k('','🧾 Total de pedidos válidos',N(V.length),`${R.porLj(V)} · ${N(nCanc)} cancelado(s) fora da conta${nSo?' · inclui '+N(nSo)+' só no WMS':''}`,'p:ov')+
-   k('est','🔧 Total de pedidos de divergência',N(vDv.size),`${V.length?pcV(vDv.size,V.length)+' dos válidos · ':''}${N(nDvNS)} "Não separar" · ${N(nDvDE)} "Divergência de estoque"`,'e:dv')+
-   k('neg','➖ Total de pedidos negativos',kNeg?N(kNeg.size):'—',kNeg?`pedidos válidos não expedidos com item de saldo negativo${V.length?' · '+pcV(kNeg.size,V.length)+' dos válidos':''}`:'estoque não carregado','e:neg')+
+   k('','🧾 Total de pedidos válidos',N(V.length),`${R.porLj(V)} · sem negativo e sem divergência · ${N(nCanc)} cancelado(s) fora da conta${nSo?' · inclui '+N(nSo)+' só no WMS':''}`,'p:ov')+
+   k('est','🔧 Total de pedidos de divergência',N(vDv.size),`${VN.length?pcV(vDv.size,VN.length)+' dos não cancelados · ':''}${N(nDvNS)} "Não separar" · ${N(nDvDE)} "Divergência de estoque"`,'e:dv')+
+   k('neg','➖ Total de pedidos negativos',kNeg?N(kNeg.size):'—',kNeg?`pedidos não cancelados com item de saldo negativo${VN.length?' · '+pcV(kNeg.size,VN.length)+' dos não cancelados':''}`:'estoque não carregado','e:neg')+
    `<div class="g-sec">Itens e tempos</div>`+
    k('','🧩 Produtos distintos',it?N(R.prods.size):'—',it?`${N(R.linhas)} linhas de item · ${N(R.pecas)} peças${R.temFiltroItem?' · só os itens filtrados':''}`:'itens não carregados','p:itens')+
    k('','📈 Média de itens por pedido',it&&R.pedComIt?N1(R.linhas/R.pedComIt):'—',it?`linhas de item ÷ ${N(R.pedComIt)} pedidos com itens · ${R.pedComIt?N1(R.pecas/R.pedComIt):'—'} peças por pedido${semIt>0?' · '+N(semIt)+' pedidos sem itens':''}`:'itens não carregados','p:itens')+
