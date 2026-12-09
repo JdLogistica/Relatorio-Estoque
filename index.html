@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261208-2319">
+<meta name="version" content="20261209-1116">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -9041,9 +9041,21 @@ function desenhar(){
   const it=R.itensOk, es=R.estOk;
   const sub=(a,txt)=>a.length?txt:'';
   const GX=gExtra(R,k);
+  // situação dos pedidos válidos (não cancelados): separados, expedidos, parados e aguardando peça (saldo negativo)
+  const V=P.filter(r=>!r.canc), Ve=V.filter(r=>!r._soWms), isExp=r=>!!r.exp||/expedid/i.test(r.sit||''), isSep=r=>isExp(r)||!!(r.dt_sep_fim||r.hr_sep_fim);
+  const nSepP=Ve.filter(isSep).length, nExpP=Ve.filter(isExp).length, chV=new Set(V.map(r=>r.loja+'|'+r.id));
+  const kNeg=es?new Set(R.NG.flatMap(r=>(r.pa||[]).map(p=>p.loja+'|'+p.pedido_id)).filter(x=>chV.has(x))):null;
+  const kPar=new Set(V.filter(r=>/parad/i.test(r.sit||'')).map(r=>r.loja+'|'+r.id)); if(kNeg) kNeg.forEach(x=>kPar.add(x));
+  const nSemPar=V.length-kPar.size, pcV=(n,b)=>b?N1(n/b*100)+'%':'—';
   const H=GX.al+
    `<div class="g-sec">Pedidos</div>`+
    k('','📋 Total de pedidos',N(P.length),`${R.porLj(P)}${nCanc?' · '+N(nCanc)+' cancelados':''}${nSo?' · '+N(nSo)+' só no WMS':''}`,'p:ov')+
+   k('','✅ % separados',Ve.length?pcV(nSepP,Ve.length):'—',`${N(nSepP)} de ${N(Ve.length)} pedidos válidos já com a separação concluída`,'p:ov')+
+   k('','🚚 % expedido',Ve.length?pcV(nExpP,Ve.length):'—',`${N(nExpP)} de ${N(Ve.length)} pedidos válidos expedidos · ${N(Ve.length-nExpP)} ainda em aberto`,'p:ov')+
+   k('','🧾 Total de pedidos válidos',N(V.length),`${R.porLj(V)} · ${N(nCanc)} cancelado(s) fora da conta${nSo?' · inclui '+N(nSo)+' só no WMS':''}`,'p:ov')+
+   k('','▶️ Válidos sem estar parado',N(nSemPar),`${pcV(nSemPar,V.length)} dos válidos · ${N(kPar.size)} parado(s) (situação "Parado"${es?' ou aguardando peça':''})`,'p:ov')+
+   k('neg','➖ Total de pedidos negativos',kNeg?N(kNeg.size):'—',kNeg?`pedidos válidos não expedidos com item de saldo negativo${V.length?' · '+pcV(kNeg.size,V.length)+' dos válidos':''}`:'estoque não carregado','e:neg')+
+   `<div class="g-sec">Itens e tempos</div>`+
    k('','🧩 Produtos distintos',it?N(R.prods.size):'—',it?`${N(R.linhas)} linhas de item · ${N(R.pecas)} peças${R.temFiltroItem?' · só os itens filtrados':''}`:'itens não carregados','p:itens')+
    k('','📈 Média de itens por pedido',it&&R.pedComIt?N1(R.linhas/R.pedComIt):'—',it?`linhas de item ÷ ${N(R.pedComIt)} pedidos com itens · ${R.pedComIt?N1(R.pecas/R.pedComIt):'—'} peças por pedido${semIt>0?' · '+N(semIt)+' pedidos sem itens':''}`:'itens não carregados','p:itens')+
    k('tm','⏱️ Média lead time total',fm(avg(R.lead)),`emissão → fim da separação · mediana ${fm(pq(R.lead,.5))} · 90% até ${fm(pq(R.lead,.9))} · ${N(R.lead.length)} pedidos`,'p:tempos')+
