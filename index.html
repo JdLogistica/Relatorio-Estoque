@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261208-2254">
+<meta name="version" content="20261208-2259">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -3275,14 +3275,14 @@ function warehouse3d(tab,c,el){
  window._whRedraw=()=>warehouse3d(tab,c,el);
  if(!window._whBound){ window._whBound=1; let dr=null,raf=0;
   document.addEventListener('pointerdown',e=>{ const sv=e.target.closest&&e.target.closest('svg.wh3'); if(!sv||e.button>0||pts.size>=2) return; dr={sh:e.shiftKey,sl:(sv.closest('.wh-sc')||{}).scrollLeft||0,st:(sv.closest('.wh-sc')||{}).scrollTop||0,id:e.pointerId,host:sv.closest('.pn'),x:e.clientX,y:e.clientY,a:S.sp.wa==null?35:S.sp.wa,t:S.sp.wt==null?35:S.sp.wt,m:0}; window._whMoved=false; });
-  document.addEventListener('pointermove',e=>{ if(!dr) return; const dx=e.clientX-dr.x, dy=e.clientY-dr.y; if(!dr.m&&Math.abs(dx)+Math.abs(dy)>5){ dr.m=1; window._whMoved=true; try{ dr.host&&dr.host.setPointerCapture(dr.id); }catch(_){} } if(!dr.m) return; if(dr.sh){ const sc=dr.host&&dr.host.querySelector('.wh-sc'); if(sc){ sc.scrollLeft=dr.sl-dx; sc.scrollTop=dr.st-dy; } return; } S.sp.wa=((dr.a+dx*.6)%360+360)%360; S.sp.wt=Math.max(10,Math.min(80,dr.t+dy*.3)); if(!raf) raf=requestAnimationFrame(()=>{ raf=0; window._whRedraw&&window._whRedraw(); }); });
+  document.addEventListener('pointermove',e=>{ if(!dr) return; const dx=e.clientX-dr.x, dy=e.clientY-dr.y; if(!dr.m&&Math.abs(dx)+Math.abs(dy)>5){ dr.m=1; window._whMoved=true; window._whLite=true; try{ dr.host&&dr.host.setPointerCapture(dr.id); }catch(_){} } if(!dr.m) return; if(dr.sh){ const sc=dr.host&&dr.host.querySelector('.wh-sc'); if(sc){ sc.scrollLeft=dr.sl-dx; sc.scrollTop=dr.st-dy; } return; } S.sp.wa=((dr.a+dx*.6)%360+360)%360; S.sp.wt=Math.max(10,Math.min(80,dr.t+dy*.3)); if(!raf) raf=requestAnimationFrame(()=>{ raf=0; window._whRedraw&&window._whRedraw(); }); });
   const zoomTo=z=>{ S.sp.wz=Math.max(.6,Math.min(6,z)); if(!raf) raf=requestAnimationFrame(()=>{ raf=0; window._whRedraw&&window._whRedraw(); }); };
   document.addEventListener('wheel',e=>{ if(!(e.ctrlKey||e.metaKey)) return; const sv=e.target.closest&&e.target.closest('svg.wh3'); if(!sv) return; e.preventDefault(); zoomTo((S.sp.wz||1)*Math.exp(-e.deltaY*.0025)); },{passive:false});
   const pts=new Map(); let pz=null;
   document.addEventListener('pointerdown',e=>{ if(!(e.target.closest&&e.target.closest('svg.wh3'))) return; pts.set(e.pointerId,[e.clientX,e.clientY]); if(pts.size===2){ const [a,b]=[...pts.values()]; pz={d:Math.hypot(a[0]-b[0],a[1]-b[1]),z:S.sp.wz||1}; dr=null; window._whMoved=true; } },true);
   document.addEventListener('pointermove',e=>{ if(pts.has(e.pointerId)) pts.set(e.pointerId,[e.clientX,e.clientY]); if(pz&&pts.size===2){ const [a,b]=[...pts.values()]; zoomTo(pz.z*Math.hypot(a[0]-b[0],a[1]-b[1])/Math.max(1,pz.d)); } });
   const solta=e=>{ pts.delete(e.pointerId); if(pts.size<2) pz=null; }; document.addEventListener('pointerup',solta); document.addEventListener('pointercancel',solta);
-  const fim=()=>{ dr=null; setTimeout(()=>{ window._whMoved=false; },60); }; document.addEventListener('pointerup',fim); document.addEventListener('pointercancel',fim);
+  const fim=()=>{ dr=null; setTimeout(()=>{ window._whMoved=false; },60); if(window._whLite){ window._whLite=false; window._whRedraw&&window._whRedraw(); } }; document.addEventListener('pointerup',fim); document.addEventListener('pointercancel',fim);
   document.addEventListener('click',e=>{ if(window._whMoved){ window._whMoved=false; e.stopPropagation(); e.preventDefault(); } },true); }
  const PW=window._PWMS, cadAll=(PW&&PW.cad||[]).filter(cc=>!(GF.lj&&cc.loja!==GF.lj));
  if(!PW&&!window._whTry&&typeof carregarPosWms==='function'){ window._whTry=true; carregarPosWms().then(()=>{ window._whRedraw&&window._whRedraw(); }).catch(()=>{}); }
@@ -3312,7 +3312,7 @@ function warehouse3d(tab,c,el){
   const cor=(t,sh)=>{ const base=`color-mix(in srgb,var(--y) ${Math.round(22+78*t)}%,var(--s2))`; return sh?`color-mix(in srgb,${base} ${100-sh}%,#000)`:base; };
   const vis=new Set(ruas.filter(r=>!hide.has(r)));
   const todos=[...A.values()].filter(o=>vis.has(o.rn)), ocup=todos.filter(o=>o.q>0), semOc=todos.length-ocup.length;
-  const wire=todos.length<=4500;   // muitos endereços: desenha só os ocupados (oculte ruas para ver todos)
+  const wire=todos.length<=40000&&!(window._whLite&&todos.length>6000);   // vazios num único traçado (leve); em arraste com muitos endereços, só os ocupados
   const cells=(wire?todos:ocup).map(o=>({o,x:pres.indexOf(o.pn)*GX+o.k*slw,y:ruas.indexOf(o.rn)*GY,z:nivs.indexOf(o.nn)}));
   cells.forEach(k=>{ k.d=rot(k.x+slw/2,k.y+.5)[1]; }); cells.sort((a,b)=>a.d-b.d||a.z-b.z);
   const bw=slw*.94, FC=[[-1,0,[[0,0,0],[0,1,0],[0,1,1],[0,0,1]]],[1,0,[[1,0,0],[1,1,0],[1,1,1],[1,0,1]]],[0,-1,[[0,0,0],[1,0,0],[1,0,1],[0,0,1]]],[0,1,[[0,1,0],[1,1,0],[1,1,1],[0,1,1]]]];
@@ -3320,9 +3320,12 @@ function warehouse3d(tab,c,el){
   ruas.forEach((rn,i)=>{ if(!vis.has(rn)) return; const y=i*GY;
    g+=`<polygon points="${pt([P(-.3,y-.3,0),P(EX+.1,y-.3,0),P(EX+.1,y+1.3,0),P(-.3,y+1.3,0)])}" fill="var(--s2)" stroke="var(--ln)" stroke-width=".6"/>`; });
   const showEnd=S.sp.wl!==false&&bw*cs*wz>=26;
+  const fv=FC.filter(f=>(f[0]*si+f[1]*co)>1e-6); let dv='';
+  cells.forEach(k=>{ if(k.o.q<=0){ const {x,y,z}=k; fv.forEach(f=>{ dv+='M'+f[2].map(([i,j,l])=>{ const p=P(x+i*bw,y+j,z+l); return p[0].toFixed(1)+','+p[1].toFixed(1); }).join('L')+'Z'; }); } });
+  if(dv) g+=`<path d="${dv}" fill="none" stroke="var(--ln)" stroke-width=".4" opacity=".75"/>`;
   cells.forEach(({o,x,y,z})=>{
-   const Q=(i,j,k)=>P(x+i*bw,y+j,z+k), faces=FC.filter(f=>(f[0]*si+f[1]*co)>1e-6);
-   if(o.q<=0){ faces.forEach(f=>{ g+=`<polygon points="${pt(f[2].map(([i,j,k])=>Q(i,j,k)))}" fill="none" stroke="var(--ln)" stroke-width=".4" opacity=".75"/>`; }); if(showEnd&&todos.length<=700){ const q=Q(.5,1,.45); g+=`<text x="${q[0].toFixed(1)}" y="${q[1].toFixed(1)}" text-anchor="middle" font-size="${Math.max(5,Math.min(cs*.3,bw*cs*.17)).toFixed(1)}" fill="var(--mu)" opacity=".8" style="pointer-events:none">${esc(o.lb)}</text>`; } return; }
+   const Q=(i,j,k)=>P(x+i*bw,y+j,z+k), faces=fv;
+   if(o.q<=0){  if(showEnd&&todos.length<=700){ const q=Q(.5,1,.45); g+=`<text x="${q[0].toFixed(1)}" y="${q[1].toFixed(1)}" text-anchor="middle" font-size="${Math.max(5,Math.min(cs*.3,bw*cs*.17)).toFixed(1)}" fill="var(--mu)" opacity=".8" style="pointer-events:none">${esc(o.lb)}</text>`; } return; }
    const t=Math.sqrt(val(o)/mx), on=sel.wp===o.lb||sel.ru==='Rua '+o.rn, sk=on?'var(--tx)':'rgba(0,0,0,.35)', swd=on?1.1:.5;
    g+=`<g class="wh-c" data-k="wp" data-v="${esc(o.lb)}" style="cursor:pointer"><title>Endereço ${esc(o.lb)} · Rua ${esc(o.rn)} · Prédio ${esc(o.pn)} · Nível ${esc(o.nn)}${o.an!==''?' · Apto '+esc(o.an):''}: ${N(o.q)} peças · ${N(o.it.size)} ${o.it.size===1?'item':'itens'}</title>`+
     faces.map(f=>{ const nx=f[0]*co-f[1]*si; return `<polygon points="${pt(f[2].map(([i,j,k])=>Q(i,j,k)))}" fill="${cor(t,nx<0?20:40)}" stroke="${sk}" stroke-width="${swd}"/>`; }).join('')+
@@ -3337,7 +3340,7 @@ function warehouse3d(tab,c,el){
   nivs.forEach((nn,z)=>{ [[-.7,-.55],[EX+.4,EY+.3]].forEach(([x,y])=>{ const p=P(x,y,z+.5); g+=`<text x="${p[0].toFixed(1)}" y="${(p[1]+3).toFixed(1)}" text-anchor="middle" font-size="${lf.toFixed(1)}" font-weight="700" fill="#9be58a" style="${halo}">N${esc(nn)}</text>`; }); });
   const W=2*Rr*cs, H0=-Rr*cs*kS-NZ*cs*kH-12, H1=Rr*cs*kS+12;
   const tot=L.reduce((a,r)=>a+r.q,0);
-  out+=`<div style="margin-bottom:1rem"><p class="pt" style="margin:.2rem 0 .4rem"><b>Filial ${esc(lj)}</b> · ${N(tot)} peças em ${N(L.length)} itens × posições · ${N(NY)} ruas (${N(vis.size)} visíveis) · ${N(NX)} prédios · ${N(NZ)} níveis · <b>${N(A.size)} endereços</b> (${N([...A.values()].filter(o=>o.q>0).length)} com estoque)${wire?'':' · <span style="color:var(--y)">muitos endereços: só os ocupados são desenhados — oculte ruas para ver todos</span>'}</p><div class="wh-sc" style="overflow:auto;max-height:80vh"><svg class="wh3" viewBox="${(-W/2).toFixed(1)} ${H0.toFixed(1)} ${W.toFixed(1)} ${(H1-H0).toFixed(1)}" style="width:${(wz*100).toFixed(0)}%;min-width:${(Math.min(W,760)*wz).toFixed(0)}px;max-width:${(Math.max(W*1.7,560)*wz).toFixed(0)}px;height:auto;display:block;margin:0 auto;cursor:grab;touch-action:none;user-select:none" role="img" aria-label="Armazém em 3D da filial ${esc(lj)}">${g}</svg></div></div>`;
+  out+=`<div style="margin-bottom:1rem"><p class="pt" style="margin:.2rem 0 .4rem"><b>Filial ${esc(lj)}</b> · ${N(tot)} peças em ${N(L.length)} itens × posições · ${N(NY)} ruas (${N(vis.size)} visíveis) · ${N(NX)} prédios · ${N(NZ)} níveis · <b>${N(A.size)} endereços</b> (${N([...A.values()].filter(o=>o.q>0).length)} com estoque)${todos.length>40000?' · <span style="color:var(--y)">mais de 40 mil endereços visíveis: só os ocupados são desenhados — oculte ruas para ver todos</span>':''}</p><div class="wh-sc" style="overflow:auto;max-height:80vh"><svg class="wh3" viewBox="${(-W/2).toFixed(1)} ${H0.toFixed(1)} ${W.toFixed(1)} ${(H1-H0).toFixed(1)}" style="width:${(wz*100).toFixed(0)}%;min-width:${(Math.min(W,760)*wz).toFixed(0)}px;max-width:${(Math.max(W*1.7,560)*wz).toFixed(0)}px;height:auto;display:block;margin:0 auto;cursor:grab;touch-action:none;user-select:none" role="img" aria-label="Armazém em 3D da filial ${esc(lj)}">${g}</svg></div></div>`;
  });
  const un=mode==='it'?'itens':'peças';
  el.innerHTML=out+`<div style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;color:var(--mu);font-size:.78rem"><span>Menos ${un}</span><span style="display:inline-block;width:9rem;height:.6rem;border-radius:4px;background:linear-gradient(90deg,color-mix(in srgb,var(--y) 22%,var(--s2)),var(--y))"></span><span>Mais ${un}</span><span>· <b style="color:var(--tx)">R</b> rua · <b style="color:#7ec8ff">P</b> prédio · <b style="color:#9be58a">N</b> nível (altura) · cada caixa é um endereço (porta-palete); amarela = com estoque, contorno = vazio · clique num endereço para filtrar a tabela por ele, ou na rua (R…) para filtrar a rua</span>${semEnd?`<span>· ${N(semEnd)} ${semEnd===1?'peça sem endereço não aparece':'peças sem endereço não aparecem'}</span>`:''}</div>`;
