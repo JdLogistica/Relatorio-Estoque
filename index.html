@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261208-2226">
+<meta name="version" content="20261208-2241">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -3291,11 +3291,11 @@ function warehouse3d(tab,c,el){
  const nat=(a,b)=>String(a).localeCompare(String(b),'pt-BR',{numeric:true});
  const lojas=[...new Set(rs.map(r=>r.lj))].sort(nat);
  const todasRuas=[...new Set(rs.map(r=>r.rn))].sort(nat);
- let out=`<div class="wh-bar" style="display:flex;flex-wrap:wrap;gap:.4rem .8rem;align-items:center;margin:.1rem 0 .6rem"><span class="seg"><button type="button" data-wr="-30" title="Girar para a esquerda">⟲ Girar</button><button type="button" data-wr="30" title="Girar para a direita">Girar ⟳</button><button type="button" data-wt="10" title="Ver de cima">▲ Inclinar</button><button type="button" data-wt="-10" title="Ver de lado">▼ Inclinar</button><button type="button" data-wreset="1">Reiniciar vista</button></span><span class="seg"><button type="button" data-wz="-1" title="Afastar">－ Zoom</button><button type="button" data-wz="1" title="Aproximar">＋ Zoom</button><button type="button" data-wz="0" title="Ajustar à tela">Ajustar</button></span><span style="color:var(--mu);font-size:.76rem">zoom ${Math.round(wz*100)}% · arraste para girar · Shift+arrastar move · Ctrl+roda ou pinça dá zoom</span></div>`+
+ let out=`<div class="wh-bar" style="display:flex;flex-wrap:wrap;gap:.4rem .8rem;align-items:center;margin:.1rem 0 .6rem"><span class="seg"><button type="button" data-wr="-30" title="Girar para a esquerda">⟲ Girar</button><button type="button" data-wr="30" title="Girar para a direita">Girar ⟳</button><button type="button" data-wt="10" title="Ver de cima">▲ Inclinar</button><button type="button" data-wt="-10" title="Ver de lado">▼ Inclinar</button><button type="button" data-wreset="1">Reiniciar vista</button></span><span class="seg"><button type="button" data-wlab="1" aria-pressed="${S.sp.wl!==false}">Endereços nos blocos</button></span><span class="seg"><button type="button" data-wz="-1" title="Afastar">－ Zoom</button><button type="button" data-wz="1" title="Aproximar">＋ Zoom</button><button type="button" data-wz="0" title="Ajustar à tela">Ajustar</button></span><span style="color:var(--mu);font-size:.76rem">zoom ${Math.round(wz*100)}% · arraste para girar · Shift+arrastar move · Ctrl+roda ou pinça dá zoom</span></div>`+
   `<div class="wh-bar" style="display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin:0 0 .7rem"><b style="font-size:.78rem">Ruas visíveis:</b><span class="seg" style="flex-wrap:wrap;gap:3px">${todasRuas.map(rn=>`<button type="button" data-whr="${esc(rn)}" aria-pressed="${!hide.has(rn)}" style="border-radius:6px">R${esc(rn)}</button>`).join('')}</span><button type="button" class="bt" data-whall="1" style="font-size:.74rem;padding:.2rem .6rem">Mostrar todas</button></div>`;
  lojas.forEach(lj=>{
   const L=rs.filter(r=>r.lj===lj), cel=new Map();
-  L.forEach(r=>{ const k=r.rn+'\u0001'+(r.pn||'—')+'\u0001'+(r.nn===''?'—':r.nn); let o=cel.get(k); if(!o){ o={rn:r.rn,pn:r.pn||'—',nn:r.nn===''?'—':r.nn,ru:r.ru,pd:r.pd,q:0,it:new Set()}; cel.set(k,o); } o.q+=r.q; o.it.add(r._k); });
+  L.forEach(r=>{ const k=r.rn+'\u0001'+(r.pn||'—')+'\u0001'+(r.nn===''?'—':r.nn); let o=cel.get(k); if(!o){ o={rn:r.rn,pn:r.pn||'—',nn:r.nn===''?'—':r.nn,ru:r.ru,pd:r.pd,q:0,it:new Set(),en:new Map()}; cel.set(k,o); } o.q+=r.q; o.it.add(r._k); o.en.set(r.wp,(o.en.get(r.wp)||0)+r.q); });
   const ruas=[...new Set([...cel.values()].map(o=>o.rn))].sort(nat), pres=[...new Set([...cel.values()].map(o=>o.pn))].sort(nat), nivs=[...new Set([...cel.values()].map(o=>o.nn))].sort(nat);
   const NY=ruas.length, NX=pres.length, NZ=nivs.length, GX=1.12, GY=1.7, EX=NX*GX, EY=NY*GY, cx=EX/2, cy=EY/2;
   const Rr=Math.sqrt(EX*EX+EY*EY)/2+2.6, cs=Math.max(8,Math.min(34,Math.round(900/(2*Rr))));
@@ -3306,7 +3306,7 @@ function warehouse3d(tab,c,el){
   const cor=(t,sh)=>{ const base=`color-mix(in srgb,var(--y) ${Math.round(22+78*t)}%,var(--s2))`; return sh?`color-mix(in srgb,${base} ${100-sh}%,#000)`:base; };
   const vis=new Set(ruas.filter(r=>!hide.has(r)));
   const full=NX*NY*NZ<=1500; let cells=[];
-  if(full){ ruas.forEach((rn,i)=>{ if(!vis.has(rn)) return; pres.forEach((pn,j)=>nivs.forEach((nn,z)=>{ const o=cel.get(rn+'\u0001'+pn+'\u0001'+nn); cells.push({o:o||{rn,pn,nn,ru:'Rua '+rn,pd:'Rua '+rn+' · Prédio '+pn,q:0,it:new Set(),vazio:1},x:j*GX,y:i*GY,z}); })); }); }
+  if(full){ ruas.forEach((rn,i)=>{ if(!vis.has(rn)) return; pres.forEach((pn,j)=>nivs.forEach((nn,z)=>{ const o=cel.get(rn+'\u0001'+pn+'\u0001'+nn); cells.push({o:o||{rn,pn,nn,ru:'Rua '+rn,pd:'Rua '+rn+' · Prédio '+pn,q:0,it:new Set(),en:new Map(),vazio:1},x:j*GX,y:i*GY,z}); })); }); }
   else cells=[...cel.values()].filter(o=>vis.has(o.rn)).map(o=>({o,x:pres.indexOf(o.pn)*GX,y:ruas.indexOf(o.rn)*GY,z:nivs.indexOf(o.nn)}));
   cells.forEach(k=>{ k.d=rot(k.x+.5,k.y+.5)[1]; }); cells.sort((a,b)=>a.d-b.d||a.z-b.z);
   // faces: normal (nx,ny) e quatro cantos (i,j,k)
@@ -3317,21 +3317,24 @@ function warehouse3d(tab,c,el){
   cells.forEach(({o,x,y,z})=>{
    const faces=FC.filter(f=>(f[0]*si+f[1]*co)>1e-6);
    if(o.vazio){ faces.forEach(f=>{ g+=`<polygon points="${pt(f[2].map(([i,j,k])=>P(x+i,y+j,z+k)))}" fill="none" stroke="var(--ln)" stroke-width=".4" opacity=".7"/>`; }); return; }
-   const t=Math.sqrt(val(o)/mx), on=sel.pd===o.pd||sel.ru===o.ru, sk=on?'var(--tx)':'rgba(0,0,0,.35)', sw=on?1.1:.5;
-   g+=`<g class="wh-c" data-k="pd" data-v="${esc(o.pd)}" style="cursor:pointer"><title>${esc(o.ru)} · Prédio ${esc(o.pn)} · Nível ${esc(o.nn)}: ${N(o.q)} peças · ${N(o.it.size)} ${o.it.size===1?'item':'itens'}</title>`+
+   const showEnd=S.sp.wl!==false&&cs*wz>=13, t=Math.sqrt(val(o)/mx), on=sel.pd===o.pd||sel.ru===o.ru, sk=on?'var(--tx)':'rgba(0,0,0,.35)', sw=on?1.1:.5;
+   g+=`<g class="wh-c" data-k="pd" data-v="${esc(o.pd)}" style="cursor:pointer"><title>${esc(o.ru)} · Prédio ${esc(o.pn)} · Nível ${esc(o.nn)}: ${N(o.q)} peças · ${N(o.it.size)} ${o.it.size===1?'item':'itens'}${o.en.size?'\nEndereço'+(o.en.size>1?'s':'')+': '+[...o.en].slice(0,8).map(([e,q])=>e+' ('+N(q)+')').join(', ')+(o.en.size>8?'…':''):''}</title>`+
     faces.map(f=>{ const nx=f[0]*co-f[1]*si; return `<polygon points="${pt(f[2].map(([i,j,k])=>P(x+i,y+j,z+k)))}" fill="${cor(t,nx<0?20:40)}" stroke="${sk}" stroke-width="${sw}"/>`; }).join('')+
-    `<polygon points="${pt([[0,0,1],[1,0,1],[1,1,1],[0,1,1]].map(([i,j,k])=>P(x+i,y+j,z+k)))}" fill="${cor(t,0)}" stroke="${sk}" stroke-width="${sw}"/></g>`; });
+    `<polygon points="${pt([[0,0,1],[1,0,1],[1,1,1],[0,1,1]].map(([i,j,k])=>P(x+i,y+j,z+k)))}" fill="${cor(t,0)}" stroke="${sk}" stroke-width="${sw}"/>`+
+    (showEnd?(()=>{ const q=P(x+.5,y+.5,z+.55), fs=Math.max(6,cs*.36), hl='paint-order:stroke;stroke:#000;stroke-width:2.4px;stroke-linejoin:round'; const ens=[...o.en.keys()], cod=ens.length===1?ens[0]:(o.rn+'-'+o.pn+'-'+o.nn); return `<text x="${q[0].toFixed(1)}" y="${(q[1]-1).toFixed(1)}" text-anchor="middle" font-size="${fs.toFixed(1)}" font-weight="700" fill="#fff" style="${hl}">${esc(cod)}</text><text x="${q[0].toFixed(1)}" y="${(q[1]+fs).toFixed(1)}" text-anchor="middle" font-size="${(fs*.9).toFixed(1)}" fill="#ffe08a" style="${hl}">${N(val(o))}${ens.length>1?' · '+ens.length+' end.':''}</text>`; })():'')+`</g>`; });
   // rótulos das ruas (nas duas pontas, com contorno) e dos prédios
   const halo='paint-order:stroke;stroke:var(--sf);stroke-width:3px;stroke-linejoin:round';
   ruas.forEach((rn,i)=>{ if(!vis.has(rn)) return; const y=i*GY+.5, on=sel.ru==='Rua '+rn;
    [-.9,EX+.5].forEach((x,e)=>{ const p=P(x,y,0); g+=`<g class="wh-r" data-k="ru" data-v="Rua ${esc(rn)}" style="cursor:pointer"><text x="${p[0].toFixed(1)}" y="${(p[1]+3).toFixed(1)}" text-anchor="middle" font-size="${Math.max(9,cs*.55)}" font-weight="700" fill="${on?'var(--y)':'var(--tx)'}" style="${halo}">R${esc(rn)}</text></g>`; }); });
-  if(cs>=11) pres.forEach((pn,j)=>{ const p=P(j*GX+.5,-.9,0); g+=`<text x="${p[0].toFixed(1)}" y="${(p[1]+3).toFixed(1)}" text-anchor="middle" font-size="${Math.max(7,cs*.4)}" fill="var(--mu)" style="${halo}">${esc(pn)}</text>`; });
+  const lf=Math.max(8,cs*.5);
+  pres.forEach((pn,j)=>{ [-.95,EY+.35].forEach(y=>{ const p=P(j*GX+.5,y,0); g+=`<text x="${p[0].toFixed(1)}" y="${(p[1]+3).toFixed(1)}" text-anchor="middle" font-size="${lf.toFixed(1)}" font-weight="700" fill="#7ec8ff" style="${halo}">P${esc(pn)}</text>`; }); });
+  nivs.forEach((nn,z)=>{ [[-.7,-.55],[EX+.4,EY+.3]].forEach(([x,y])=>{ const p=P(x,y,z+.5); g+=`<text x="${p[0].toFixed(1)}" y="${(p[1]+3).toFixed(1)}" text-anchor="middle" font-size="${lf.toFixed(1)}" font-weight="700" fill="#9be58a" style="${halo}">N${esc(nn)}</text>`; }); });
   const W=2*Rr*cs, H0=-Rr*cs*kS-NZ*cs*kH-12, H1=Rr*cs*kS+12;
   const tot=L.reduce((a,r)=>a+r.q,0);
   out+=`<div style="margin-bottom:1rem"><p class="pt" style="margin:.2rem 0 .4rem"><b>Filial ${esc(lj)}</b> · ${N(tot)} peças em ${N(L.length)} itens × posições · ${N(NY)} ruas (${N(vis.size)} visíveis) · ${N(NX)} prédios · ${N(NZ)} níveis · ${N(cel.size)} células ocupadas</p><div class="wh-sc" style="overflow:auto;max-height:80vh"><svg class="wh3" viewBox="${(-W/2).toFixed(1)} ${H0.toFixed(1)} ${W.toFixed(1)} ${(H1-H0).toFixed(1)}" style="width:${(wz*100).toFixed(0)}%;min-width:${(Math.min(W,760)*wz).toFixed(0)}px;max-width:${(Math.max(W*1.7,560)*wz).toFixed(0)}px;height:auto;display:block;margin:0 auto;cursor:grab;touch-action:none;user-select:none" role="img" aria-label="Armazém em 3D da filial ${esc(lj)}">${g}</svg></div></div>`;
  });
  const un=mode==='it'?'itens':'peças';
- el.innerHTML=out+`<div style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;color:var(--mu);font-size:.78rem"><span>Menos ${un}</span><span style="display:inline-block;width:9rem;height:.6rem;border-radius:4px;background:linear-gradient(90deg,color-mix(in srgb,var(--y) 22%,var(--s2)),var(--y))"></span><span>Mais ${un}</span><span>· altura = nível · fileira = rua · coluna = prédio · clique num bloco para filtrar o prédio, ou na rua (R…) para filtrar a rua</span>${semEnd?`<span>· ${N(semEnd)} ${semEnd===1?'peça sem endereço não aparece':'peças sem endereço não aparecem'}</span>`:''}</div>`;
+ el.innerHTML=out+`<div style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;color:var(--mu);font-size:.78rem"><span>Menos ${un}</span><span style="display:inline-block;width:9rem;height:.6rem;border-radius:4px;background:linear-gradient(90deg,color-mix(in srgb,var(--y) 22%,var(--s2)),var(--y))"></span><span>Mais ${un}</span><span>· <b style="color:var(--tx)">R</b> rua · <b style="color:#7ec8ff">P</b> prédio · <b style="color:#9be58a">N</b> nível (altura) · cada bloco mostra o endereço e a quantidade (aproxime o zoom se não aparecer) · clique num bloco para filtrar o prédio, ou na rua (R…) para filtrar a rua</span>${semEnd?`<span>· ${N(semEnd)} ${semEnd===1?'peça sem endereço não aparece':'peças sem endereço não aparecem'}</span>`:''}</div>`;
  el.querySelectorAll('.wh-sc').forEach((d,i)=>{ const o=oldSc[i]||[.5,.5]; d.scrollLeft=o[0]*d.scrollWidth-d.clientWidth/2; d.scrollTop=o[1]*d.scrollHeight-d.clientHeight/2; });
 }
 
@@ -4807,6 +4810,7 @@ document.addEventListener('click',e=>{
  if(b=t.closest('[data-wr]')){ S.sp.wa=((S.sp.wa==null?35:S.sp.wa)+(+b.dataset.wr)+360)%360; return window._whRedraw&&window._whRedraw() }
  if(b=t.closest('[data-wt]')){ S.sp.wt=Math.max(10,Math.min(80,(S.sp.wt==null?35:S.sp.wt)+(+b.dataset.wt))); return window._whRedraw&&window._whRedraw() }
  if(b=t.closest('[data-wz]')){ const d=+b.dataset.wz; S.sp.wz=d===0?1:Math.max(.6,Math.min(6,(S.sp.wz||1)*(d>0?1.35:1/1.35))); return window._whRedraw&&window._whRedraw() }
+ if(t.closest('[data-wlab]')){ S.sp.wl=S.sp.wl===false; return window._whRedraw&&window._whRedraw() }
  if(t.closest('[data-wreset]')){ S.sp.wa=35; S.sp.wt=35; S.sp.wz=1; return window._whRedraw&&window._whRedraw() }
  if(b=t.closest('[data-whr]')){ const h=S.sp.whd||(S.sp.whd=new Set()), v=b.dataset.whr; h.has(v)?h.delete(v):h.add(v); return window._whRedraw&&window._whRedraw() }
  if(t.closest('[data-whall]')){ (S.sp.whd||(S.sp.whd=new Set())).clear(); return window._whRedraw&&window._whRedraw() }
