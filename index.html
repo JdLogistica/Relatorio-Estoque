@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261209-2118">
+<meta name="version" content="20261210-1159">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -603,6 +603,24 @@ table th.r button,table th[style*="text-align:right"] button{justify-content:cen
   window.addEventListener('load',()=>setTimeout(checa,3000));
   document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') checa(); });
   setInterval(checa,5*60*1000);
+})();
+// Aviso de dados novos: se alguém importou pedidos depois que esta tela abriu, os painéis ficam com números diferentes de quem abriu depois
+(function(){
+  let busy=false;
+  async function checaDados(){
+    if(busy||!window._dadosTs||typeof _sb==='undefined'||document.getElementById('dados-novos')) return; busy=true;
+    try{ const {data}=await _sb.from('pedidos_atuais').select('updated_at').order('updated_at',{ascending:false}).limit(1);
+      const t=data&&data[0]&&data[0].updated_at; if(!t||new Date(t)<=new Date(window._dadosTs)) return;
+      const b=document.createElement('div'); b.id='dados-novos';
+      b.style.cssText='position:fixed;left:50%;bottom:4rem;transform:translateX(-50%);z-index:99998;background:#ffc107;color:#111;padding:.65rem 1rem;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.45);font:600 .9rem system-ui,sans-serif;display:flex;gap:.8rem;align-items:center;max-width:94vw';
+      const hh=new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+      b.innerHTML='<span>📥 Há dados novos de pedidos (importados às '+hh+'). Esta tela está com os dados antigos.</span><button type="button" style="background:#111;color:#ffc107;border:0;border-radius:6px;padding:.4rem .8rem;font-weight:700;cursor:pointer">Atualizar</button>';
+      b.querySelector('button').onclick=()=>location.reload();
+      document.body.appendChild(b);
+    }catch(e){} finally{ busy=false; }
+  }
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') checaDados(); });
+  setInterval(checaDados,3*60*1000);
 })();
 </script>
 </head>
@@ -1650,6 +1668,7 @@ function carregarWms(){
 }
 window.carregarWms=carregarWms;
 async function carregarPedidosSupa(){
+  try{ const {data:t0}=await _sb.from('pedidos_atuais').select('updated_at').order('updated_at',{ascending:false}).limit(1); window._dadosTs=(t0&&t0[0]&&t0[0].updated_at)||null; }catch(e){}
   const PAGE = 1000;
   let all = [], from = 0, hasMore = true;
   while(hasMore){
