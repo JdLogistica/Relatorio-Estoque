@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261210-1159">
+<meta name="version" content="20261210-1309">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -6446,14 +6446,22 @@ window.renderApanhas=function(){
   const fT=m=>!ok(m)?'—':(m<1?Math.round(m*60)+'s':m<60?n1(m)+' min':Math.floor(m/60)+'h '+Math.round(m%60)+'min');
   const dv=(a,b)=>b>0?a/b:null;
   const V=window._APV.v;
-  const R=(window._tarefasOp?window._tarefasOp():[]).filter(t=>t.tipo==='S'&&t.org==='WMS'&&t.pos!=null);
+  // LL: apanhas medidas pelo WMS (coluna Posição). LT: sem WMS — apanha = linha de item do pedido no ERP (cada produto = 1 ida ao endereço); na LL isso bate com o WMS em ~88% dos pedidos.
+  const LF=window._APV.l||'';
+  const T0=(window._tarefasOp?window._tarefasOp():[]).filter(t=>t.tipo==='S');
+  const IC=window._ITC=window._ITC||{};
+  const ltT=T0.filter(t=>t.org==='ERP'&&t.loja==='LT');
+  const falta=(LF==='LL'?[]:ltT.map(t=>t.ped)).filter(i=>!(('LT|'+i) in IC));
+  if(falta.length&&typeof _carregarItensLT==='function'&&!window._APV.ld){ window._APV.ld=1; _carregarItensLT(falta).catch(e=>console.warn('[apanhas LT]',e)).finally(()=>{ window._APV.ld=0; renderApanhas(); }); }
+  const R=T0.filter(t=>(t.org==='WMS'&&t.pos!=null)||(t.org==='ERP'&&t.loja==='LT'&&IC['LT|'+t.ped]&&IC['LT|'+t.ped].skus>0)).map(t=>{ if(t.org==='WMS') return t; const o=IC['LT|'+t.ped]; return {...t,pos:o.skus,skus:o.skus,qt:o.qt}; }).filter(t=>!LF||t.loja===LF);
   const agg=rows=>{ const o={n:0,ped:new Set(),dias:new Set(),pos:0,qt:0,sk:0,cor:0,dur:0}; rows.forEach(t=>{ o.n++; o.ped.add(t.loja+'|'+t.ped); o.dias.add(t.dia); o.pos+=t.pos||0; o.qt+=t.qt||0; o.sk+=t.skus||0; o.cor+=t.cortes||0; o.dur+=Math.max(0,t.dur||0); });
     o.P=o.ped.size; o.D=o.dias.size; o.tPed=dv(o.dur,o.n); o.tPos=dv(o.dur,o.pos); o.tIt=dv(o.dur,o.qt); o.tSku=dv(o.dur,o.sk); o.itPos=dv(o.qt,o.pos); o.itH=dv(o.qt,o.dur/60); o.pedH=dv(o.n,o.dur/60); o.posPed=dv(o.pos,o.n); o.pD=dv(o.P,o.D); o.itD=dv(o.qt,o.D); o.posD=dv(o.pos,o.D); return o; };
   const btn=(k,t)=>`<button type="button" class="bt" onclick="window._APV.v='${k}';renderApanhas()" style="${V===k?'background:var(--y);color:#0a0a0a;border-color:var(--y);font-weight:700':''}">${t}</button>`;
-  const bar=`<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:.6rem">${btn('ped','📋 Pedidos')}${btn('tmp','⏱️ Tempo médio')}${btn('itn','📦 Itens')}</div>`;
-  if(!R.length){ el.innerHTML=bar+'<p class="mu2" style="padding:1rem">Sem separações do WMS (LL) com apanhas nos filtros atuais.</p>'; return; }
+  const fb=(k,t)=>`<button type="button" class="bt" onclick="window._APV.l='${k}';renderApanhas()" style="${LF===k?'background:var(--y);color:#0a0a0a;border-color:var(--y);font-weight:700':''}">${t}</button>`;
+  const bar=`<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:.6rem">${btn('ped','📋 Pedidos')}${btn('tmp','⏱️ Tempo médio')}${btn('itn','📦 Itens')}<span style="flex:1"></span>${fb('','Todas')}${fb('LT','LT')}${fb('LL','LL')}</div>`+(window._APV.ld?'<p class="mu2" style="font-size:.74rem;margin:0 0 .4rem">⏳ Carregando itens da LT…</p>':'');
+  if(!R.length){ el.innerHTML=bar+'<p class="mu2" style="padding:1rem">'+(window._APV.ld?'Carregando as apanhas da LT…':'Sem separações com apanhas nos filtros atuais.')+'</p>'; return; }
   const by={}; R.forEach(t=>{ (by[t.op]=by[t.op]||[]).push(t); });
-  const ops=Object.entries(by).map(([op,rows])=>({op,a:agg(rows)}));
+  const ops=Object.entries(by).map(([op,rows])=>({op,a:agg(rows),lj:[...new Set(rows.map(t=>t.loja))].join('/')}));
   const G=agg(R);
   const kp=(t,v,s)=>`<div class="k" style="min-width:8rem"><small>${t}</small><b>${v}</b>${s?`<small style="color:var(--mu)">${s}</small>`:''}</div>`;
   const C={
@@ -6473,13 +6481,13 @@ window.renderApanhas=function(){
   const sortAsc=V==='tmp';
   const lin=ops.slice().sort((x,y)=>{ const a=C.m(x.a),b=C.m(y.a); if(!ok(a)) return 1; if(!ok(b)) return -1; return sortAsc?a-b:b-a; });
   const tb=`<div class="tw"><table class="ped-tb"><thead><tr>${C.h.map((h,i)=>`<th${i?' style="text-align:right"':''}>${h}</th>`).join('')}</tr></thead><tbody>`+
-    lin.map(x=>`<tr><td><b>${esc(x.op)}</b></td>${C.r(x.a).map(c=>`<td style="text-align:right">${c}</td>`).join('')}</tr>`).join('')+
+    lin.map(x=>`<tr><td><b>${esc(x.op)}</b> <small style="color:var(--mu)">${x.lj}</small></td>${C.r(x.a).map(c=>`<td style="text-align:right">${c}</td>`).join('')}</tr>`).join('')+
     `<tr style="font-weight:700"><td>Total / média</td>${C.r(G).map(c=>`<td style="text-align:right">${c}</td>`).join('')}</tr></tbody></table></div>`;
   const hid='c-apv-b1', hid2='c-apv-b2';
   el.innerHTML=bar+`<div class="kp" style="display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:.6rem">${C.k.map(k=>kp(k[0],k[1],k[2])).join('')}</div>`+tb+
     `<h4 style="margin:.9rem 0 .3rem;font-size:.82rem">${C.mt}</h4><div id="${hid}"></div>`+
     `<h4 style="margin:.9rem 0 .3rem;font-size:.82rem">${C.dt} <small style="font-weight:400;color:var(--mu)">(últimos 30 dias com separação)</small></h4><div id="${hid2}"></div>`+
-    `<p style="font-size:.72rem;color:var(--mu);margin-top:.6rem">Só separações do WMS (LL) ligadas a um pedido do ERP. <b>Apanha</b> = ida a um endereço (coluna Posição do WMS). O tempo vem do início e do fim de cada separação.</p>`;
+    `<p style="font-size:.72rem;color:var(--mu);margin-top:.6rem"><b>Apanha</b> = ida a um endereço. <b>LL</b>: vem do WMS (coluna Posição), só separações ligadas a um pedido do ERP. <b>LT</b>: sem WMS, então cada produto do pedido (linha de item do ERP) conta como 1 apanha; o tempo vem do início e do fim da separação no ERP.</p>`;
   const rb=window.renderBarsRaw; if(!rb) return;
   rb(lin.map(x=>({k:x.op,v:C.m(x.a)})).filter(x=>ok(x.v)),document.getElementById(hid),{fmt:C.mf,color:'var(--y)'});
   const byD={}; R.forEach(t=>{ (byD[t.dia]=byD[t.dia]||[]).push(t); });
@@ -7885,7 +7893,7 @@ async function go(tab){
         `<article class="pn"><h3>📊 Lead Total <small>Emissão → Fim sep.</small></h3><div id="c-tm-lead-hist"></div></article>`+
       `</div>`+
       `<article class="pn w2" id="prod-ind"><h3>📈 Produtividade, separação, conferência e ociosidade por operador <small style="font-weight:400;color:var(--mu)">(LT: ERP · LL: WMS · jornada a partir das 08:00)</small></h3><div id="c-prod-ind"><p class="mu2" style="padding:1rem">Carregando…</p></div></article>`+
-      `<article class="pn w2" id="apanhas"><h3>👣 Apanhas por separador <small style="font-weight:400;color:var(--mu)">(idas ao endereço · tempo médio · itens · WMS LL)</small></h3><div id="c-apanhas"></div></article>`+
+      `<article class="pn w2" id="apanhas"><h3>👣 Apanhas por separador <small style="font-weight:400;color:var(--mu)">(idas ao endereço · tempo médio · itens · LT e LL)</small></h3><div id="c-apanhas"></div></article>`+
       `<article class="pn w2" id="race"><h3>🏁 Ranking evolutivo dos separadores <small style="font-weight:400;color:var(--mu)">(pedidos por separador, dia a dia · segue os filtros do painel)</small></h3><div id="c-race"><p class="mu2" style="padding:1rem">Carregando…</p></div></article>`+
       `<article class="pn w2"><h3>🔧 T2 (Separação) médio por separador/conferente · 🎯 meta ≤ 15 min <small style="font-weight:400;color:var(--mu)">(pela data de emissão do pedido)</small></h3><div id="c-tm-conf-t2"></div></article>`+
       `<article class="pn w2"><h3>👤 Lead Total médio por vendedor</h3><div id="c-tm-vend-lead"></div></article>`+
