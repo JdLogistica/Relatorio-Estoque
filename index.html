@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261210-1309">
+<meta name="version" content="20261211-1201">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -3044,7 +3044,7 @@ function unificarEstoque(D){
       const e=g.erp[i], w=wl[i], q=w?w[1]:0, sv=e?e.s:0;
       out.push({_u:1,_k:g.k,_n:i===0?1:0,_soWms:!!g.soWms,_hl:hl,_nl:nl,lj:g.lj,r:g.ref,c:g.c,cw:o?o.cw||'':'',d:g.d||'',m:g.m||'Sem marca',
         l:e?e.l:'',hasE:!!e,s:sv,wp:w?w[0]:'',hasW:!!w,q,ru:w?pEnd(w[0]).ru:'',pd:w?pEnd(w[0]).pd:'',nv:w?pEnd(w[0]).nv:'',rn:w?pEnd(w[0]).rn:'',pn:w?pEnd(w[0]).pn:'',nn:w?pEnd(w[0]).nn:'',an:w?pEnd(w[0]).an:'',cu,ve:sv*cu,vw:q*cu,
-        wx:st,lcu,tl,tq,adif:temW?Math.abs(tq-tl):0,dif:i===0&&temW?tq-tl:null,
+        wx:st,dvg:!temW?'Sem dados do WMS':st===WX[0]?'Igual nos dois':'Divergente',lcu,tl,tq,adif:temW?Math.abs(tq-tl):0,dif:i===0&&temW?tq-tl:null,
         c2:g.soWms?'Só no WMS (sem cadastro no ERP)':g.cv?'Com 1ª conversão':'Sem 1ª conversão',fs});
     }
   });
@@ -3103,7 +3103,7 @@ inv:{n:'Inventário',rows:D.inv,s:['c','r','p'],ph:'Buscar código, referência 
   return[['Produtos (SKU)',N(seen.size),N(rs.length)+' endereços'],['Peças em estoque',N(sum(rs,'e')),N(u)+' sem repetir endereços'],['Estoque zerado',N(rs.filter(r=>!r.e).length),'endereços'],['Sem contagem registrada',N(rs.filter(r=>!r.ct).length),'endereços']]},
  ch:[{t:'Mapa do depósito (rua × prédio)',heat:1},{t:'Endereços por faixa de estoque',k:'fx',ord:FX,type:'col'},{t:'Endereços por nível',k:'ni',ord:'key',type:'col',pre:'N'},{t:'Situação da contagem',k:'cl',type:'donut',u:'endereços',col:{'Sem registro':'var(--bad)','1 contagem':'var(--y)','2 contagens':'var(--tx)'}}]},
 sp:{n:'Estoque ERP × WMS',rows:unificarEstoque(D),s:['c','r','cw','d','m','l','wp'],ph:'Buscar código, Danfe, descrição, marca ou locação',
- f:[['wx','WMS × ERP'],['lcu','Locação ERP × WMS'],['c2','1ª conversão']],
+ f:[['dvg','Divergência ERP × WMS'],['wx','WMS × ERP'],['lcu','Locação ERP × WMS'],['c2','1ª conversão']],
  col:[['lj','Filial'],
   ['r','Cód. Danfe','',r=>ctn(r,r.r?`<b>${esc(r.r)}</b>`:'—')],
   ['cw','Cód. WMS','',r=>ctn(r,r.cw?esc(r.cw):'—')],
