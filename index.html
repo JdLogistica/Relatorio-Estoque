@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261211-1501">
+<meta name="version" content="20261211-1528">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1405,7 +1405,12 @@ async function prepararEstoqueE(D){
     try{ await carregarSaldoWms();
       rows.forEach(r=>{ const w=wmsDe(r.lj,r.r,r.s); r.wq=w.q; r.wx=w.tem?w.st:'Sem dados do WMS'; r.wp=w.pos; r.cw=w.cw; });
       D.sl.forEach(r=>{ const w=wmsDe(r.lj,r.r,r.s); r.wq=w.q; r.cw=w.cw; r.wp=w.pos; });
-      D.wmsOnly=wmsSemErp(rows).map(o=>({c:o.cw?'(WMS) '+o.cw:'—',r:o.ref,lj:o.lj,d:o.d,m:'',l:'',s:0,w:0,cv:'',pv:0,cu:0,wq:o.q,wx:WX[4],wp:[...o.pos].join(', '),cw:o.cw||'',_soWms:true}));
+      // itens só do WMS não têm marca no ERP: a descrição do WMS termina com a marca (ex.: "... RETRO GET", "... TECH PARTS");
+      // procura essa marca entre as marcas já cadastradas no ERP (7 primeiras letras, como o ERP grava).
+      const _mk=(()=>{ const B=new Map(); rows.forEach(r=>{ const b=String(r.m||'').replace(/\s+\d$/,'').trim().toUpperCase(); if(b.length>=3&&!/IMP|^USA$/.test(b)) B.set(b,(B.get(b)||0)+1); }); const L=[...B.keys()].sort((a,b)=>b.length-a.length);
+        return d=>{ const t=String(d||'').toUpperCase().replace(/[^A-Z0-9.+\- ]/g,' ').split(/\s+/).filter(Boolean); if(t.length<2) return '';
+          for(const n of [3,2,1]){ if(t.length<=n) continue; const S=t.slice(-n).join(' '); for(const b of L){ if(S===b||(b.length>=7&&S.startsWith(b))) return b; } } return ''; }; })();
+      D.wmsOnly=wmsSemErp(rows).map(o=>({c:o.cw?'(WMS) '+o.cw:'—',r:o.ref,lj:o.lj,d:o.d,m:_mk(o.d),_mInf:1,l:'',s:0,w:0,cv:'',pv:0,cu:0,wq:o.q,wx:WX[4],wp:[...o.pos].join(', '),cw:o.cw||'',_soWms:true}));
     }catch(e){ console.warn('[saldo WMS]',e); D.wmsOnly=[]; }
     // divergências: locação do ERP e posição(ões) do WMS de cada item (cruza pela filial + código do produto/Danfe)
     try{ const mp=new Map(), cod=v=>String(v==null?'':v).trim();
@@ -3109,7 +3114,7 @@ sp:{n:'Estoque ERP × WMS',rows:unificarEstoque(D),s:['c','r','cw','d','m','l','
   ['r','Cód. Danfe','',r=>ctn(r,r.r?`<b>${esc(r.r)}</b>`:'—')],
   ['cw','Cód. WMS','',r=>ctn(r,r.cw?esc(r.cw):'—')],
   ['d','Descrição','',r=>ctn(r,esc(r.d))],
-  ['m','Marca','',r=>ctn(r,esc(r.m))],
+  ['m','Marca','',r=>ctn(r,r._soWms&&r.m&&r.m!=='Sem marca'?`<span title="Marca deduzida do fim da descrição do WMS (item sem cadastro no ERP)">${esc(r.m)}*</span>`:esc(r.m))],
   ['l','Locação ERP','',r=>r.hasE?dash()(r.l):'<span class="mu">—</span>'],
   ['s','Saldo ERP','r',r=>r.hasE?N(r.s):'<span class="mu">—</span>'],
   ['wp','Posição WMS','',r=>r.hasW?esc(r.wp):'<span class="mu">—</span>'],
