@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261211-1452">
+<meta name="version" content="20261211-1501">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -3105,7 +3105,7 @@ inv:{n:'Inventário',rows:D.inv,s:['c','r','p'],ph:'Buscar código, referência 
 sp:{n:'Estoque ERP × WMS',rows:unificarEstoque(D),s:['c','r','cw','d','m','l','wp'],ph:'Buscar código, Danfe, descrição, marca ou locação',
  f:[['dvg','Divergência ERP × WMS'],['wx','WMS × ERP'],['lcu','Locação ERP × WMS'],['c2','1ª conversão']],
  col:[['lj','Filial'],
-  ['c','Cód. principal','',r=>ctn(r,r.c?`<b>${esc(r.c)}</b>`:'—')],
+  ['c','Cód. principal','',r=>ctn(r,r.c&&!r._soWms?`<b>${esc(r.c)}</b>`:'—')],
   ['r','Cód. Danfe','',r=>ctn(r,r.r?`<b>${esc(r.r)}</b>`:'—')],
   ['cw','Cód. WMS','',r=>ctn(r,r.cw?esc(r.cw):'—')],
   ['d','Descrição','',r=>ctn(r,esc(r.d))],
@@ -4885,7 +4885,7 @@ document.addEventListener('click',e=>{
   const q=v=>'"'+String(v).replace(/"/g,'""')+'"',c=TB[cur].col; let rs=filtered(cur);
   if(TB[cur].abc) TB[cur].abc(rs); const so=S[cur].so; if(so) rs=rs.slice().sort((x,y)=>_cmpDir(x[so[0]],y[so[0]],so[1]));
   const pc=v=>(v||0).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
-  const vv=(r,k)=>k==='v'&&TB[cur].abc?'R$ '+(r.v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):k==='_pv'||k==='_ac'?pc(r[k]):k==='_cl'?(r._cl=='A'?'A · 80% do valor':'B · 20% restante'):r[k];
+  const vv=(r,k)=>k==='v'&&TB[cur].abc?'R$ '+(r.v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):k==='_pv'||k==='_ac'?pc(r[k]):k==='_cl'?(r._cl=='A'?'A · 80% do valor':'B · 20% restante'):cur==='sp'&&k==='c'&&r._soWms?'':r[k];
   const csv=[c.map(x=>q(x[1])).join(';'),...rs.map(r=>c.map(x=>q(vv(r,x[0]))).join(';'))].join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download=`lojao-${cur}.csv`;a.click();return URL.revokeObjectURL(a.href)}
  // theme handled globally
