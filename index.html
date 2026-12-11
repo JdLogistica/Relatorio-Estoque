@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261211-1201">
+<meta name="version" content="20261211-1452">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -3105,6 +3105,7 @@ inv:{n:'Inventário',rows:D.inv,s:['c','r','p'],ph:'Buscar código, referência 
 sp:{n:'Estoque ERP × WMS',rows:unificarEstoque(D),s:['c','r','cw','d','m','l','wp'],ph:'Buscar código, Danfe, descrição, marca ou locação',
  f:[['dvg','Divergência ERP × WMS'],['wx','WMS × ERP'],['lcu','Locação ERP × WMS'],['c2','1ª conversão']],
  col:[['lj','Filial'],
+  ['c','Cód. principal','',r=>ctn(r,r.c?`<b>${esc(r.c)}</b>`:'—')],
   ['r','Cód. Danfe','',r=>ctn(r,r.r?`<b>${esc(r.r)}</b>`:'—')],
   ['cw','Cód. WMS','',r=>ctn(r,r.cw?esc(r.cw):'—')],
   ['d','Descrição','',r=>ctn(r,esc(r.d))],
