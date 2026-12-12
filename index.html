@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261212-0902">
+<meta name="version" content="20261212-1049">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -433,8 +433,8 @@ td{padding:.48rem .75rem;border-top:1px solid var(--ln)}tr:hover td{background:v
 .imp-no-admin{background:var(--s2);border-radius:8px;padding:.6rem .9rem;font-size:.82rem;color:var(--mu);text-align:center}
 .back-btn{display:inline-flex;align-items:center;gap:.4rem;border:1px solid var(--ln);background:var(--s2);padding:.35rem .8rem;border-radius:8px;font-weight:600;font-size:.88rem;cursor:pointer;margin-bottom:.8rem}
 .back-btn:hover{border-color:var(--y)}
-#sect-e, #sect-p, #sect-g{display:none}
-#sect-e.active, #sect-p.active, #sect-g.active{display:block}
+#sect-e, #sect-p, #sect-g, #sect-m{display:none}
+#sect-e.active, #sect-p.active, #sect-g.active, #sect-m.active{display:block}
 #sect-home{display:none}
 #sect-home.active{display:block}
 .hd-home-title{font-style:italic;font-weight:800;font-size:1.1rem}
@@ -694,6 +694,12 @@ table th.r button,table th[style*="text-align:right"] button{justify-content:cen
       <h2>Calendário de férias</h2>
       <p>Férias, folgas e ausências da equipe, por funcionário e por ano</p>
       <span class="tag">EQUIPE · FÉRIAS E FOLGAS</span>
+    </button>
+    <button class="home-card" data-tela="mov" onclick="openSection('m')">
+      <span class="ic">🔄</span>
+      <h2>Movimentações</h2>
+      <p>Entradas, saídas e inventários do WMS por produto, posição, usuário e dia</p>
+      <span class="tag">WMS · EXTRATO DO PRODUTO (PDF)</span>
     </button>
     <button class="home-card" id="card-usuarios" onclick="abrirUsuarios()" hidden>
       <span class="ic">👥</span>
@@ -1028,6 +1034,29 @@ table th.r button,table th[style*="text-align:right"] button{justify-content:cen
 </div>
 
 <!-- PEDIDOS SECTION -->
+<div id="sect-m">
+  <main class="wrap" id="m-app">
+    <div class="g-bar">
+      <button class="back-btn" style="margin:0" onclick="openSection('home')">← Voltar</button>
+      <button id="m-imp-btn" class="bt" type="button" hidden>📥 Importar PDF</button>
+      <button id="m-clr" class="bt" type="button" hidden>🗑️ Limpar filtros</button>
+    </div>
+    <section id="m-imp" class="pn" hidden style="margin:.6rem 0">
+      <h3 style="margin-top:0">📥 Importar movimentações do WMS</h3>
+      <p class="mu" style="margin:0 0 .6rem;font-size:.84rem">Escolha o PDF do relatório <b>"Extrato do produto – analítico"</b>. A leitura é feita aqui no seu navegador e pode levar alguns minutos em arquivos grandes.</p>
+      <div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:end">
+        <label class="fl">Arquivo PDF<input id="m-imp-file" class="gin" type="file" accept="application/pdf,.pdf"></label>
+        <label class="fl">Filial<select id="m-imp-loja" class="gsel"><option value="">Detectar pelo PDF</option><option value="LT">LT</option><option value="LL">LL</option></select></label>
+        <button id="m-imp-ok" class="bt" type="button" hidden>✅ Importar</button>
+      </div>
+      <div id="m-imp-msg" style="margin-top:.6rem;font-size:.86rem"></div>
+    </section>
+    <section id="m-fl" aria-label="Filtros das movimentações" style="display:flex;flex-wrap:wrap;gap:.65rem;align-items:flex-end;margin:.6rem 0 1rem;padding:.6rem;background:var(--sf);border:1px solid var(--ln);border-left:3px solid var(--y);border-radius:var(--r)"></section>
+    <section class="kp" id="m-kp"></section>
+    <section class="cg" id="m-ch"></section>
+    <section id="m-tb"></section>
+  </main>
+</div>
 <div id="sect-p">
   <div class="wrap" style="padding-top:.6rem">
     <button class="back-btn" onclick="openSection('home')">← Voltar</button>
@@ -1077,7 +1106,7 @@ async function carregarErica(){
 // ══ Acesso por função + administração de usuários ═══════════════════════════════════════
 // Cada usuário tem uma função (usuarios_auth.funcao) e cada função libera dashboards (funcoes_acesso.telas):
 // g = Visão gerencial · e = Estoque · p = Pedidos · cal = Calendário de férias. Administradores veem tudo.
-const _TELAS=[['g','📊 Visão gerencial'],['e','📦 Estoque'],['p','📋 Pedidos'],['cal','📅 Calendário'],['usr','👥 Ver usuários (só consulta)']];
+const _TELAS=[['g','📊 Visão gerencial'],['e','📦 Estoque'],['p','📋 Pedidos'],['cal','📅 Calendário'],['mov','🔄 Movimentações'],['usr','👥 Ver usuários (só consulta)']];
 window._ACC={ok:false,admin:false,gestor:false,funcao:'',nome:'',telas:new Set(),nivel:'ver'};
 // Nível da função: ver (só consulta) · editar (lança/altera/exclui registros) · importar (também envia planilhas). Administrador sempre importa.
 const _NIVEIS=[['ver','👁 Só ver'],['editar','✏️ Ver e editar'],['importar','⬆️ Ver, editar e importar']];
@@ -1196,12 +1225,14 @@ let _dE=null, _dP=null, _bootedE=false, _bootedP=false;
 let _curSection='home';
 
 function openSection(s){
+  if(s==='m'&&!temTela('mov')){ _aviso('Seu perfil não tem acesso a esse dashboard.'); s='home'; }
   if((s==='g'||s==='e'||s==='p')&&!_secOk(s)){ _aviso('Seu perfil não tem acesso a esse dashboard.'); s='home'; }
   _curSection=s;
   document.getElementById('sect-home').classList.toggle('active', s==='home');
   document.getElementById('sect-e').classList.toggle('active', s==='e');
   document.getElementById('sect-p').classList.toggle('active', s==='p');
   document.getElementById('sect-g').classList.toggle('active', s==='g');
+  document.getElementById('sect-m').classList.toggle('active', s==='m');
   document.getElementById('e-tabs').hidden = s!=='e';
   document.getElementById('p-tabs').hidden = s!=='p';
   document.getElementById('hbtn').hidden = s!=='p';
@@ -1214,6 +1245,10 @@ function openSection(s){
     ttl.innerHTML='<h1 class="hd-home-title">Estoque</h1><p class="hd-home-sub">RELATÓRIO_ERICA.xlsx</p>';
     document.getElementById('th').hidden=false;
     if(!_bootedE && _dE){ _bootedE=true; prepararEstoqueE(_dE).then(()=>bootE(_dE)); }
+  } else if(s==='m'){
+    ttl.innerHTML='<h1 class="hd-home-title">Movimentações</h1><p class="hd-home-sub">WMS · extrato do produto</p>';
+    document.getElementById('th').hidden=false;
+    if(window.bootM) window.bootM();
   } else if(s==='g'){
     ttl.innerHTML='<h1 class="hd-home-title">Visão gerencial</h1><p class="hd-home-sub">Lojão dos Tratores &amp; LL Tratores · indicadores</p>';
     document.getElementById('th').hidden=false;
@@ -1840,7 +1875,7 @@ async function entrar(){
     _dE=await carregarErica();
     let sec=''; try{ sec=localStorage.getItem('lt-sec')||''; }catch(e){}
     await abrirDashboard();
-    if(sec==='e'||sec==='p'||sec==='g') openSection(sec);
+    if(sec==='e'||sec==='p'||sec==='g'||sec==='m') openSection(sec);
   }catch(e){ console.warn('[restore]',e); }
   finally{ if(b){b.disabled=false;b.textContent='Entrar';} }
 })();
@@ -9286,6 +9321,200 @@ window.bootG=async function(){
   window.addEventListener('resize',()=>{ if(P) pos(); }); document.addEventListener('scroll',e=>{ if(P&&!(e.target.closest&&e.target.closest('#ms-pop'))) pos(); },{capture:true,passive:true});
   varre(document);
   window._msFechar=fechar;
+})();
+</script>
+<script>
+// ═════════ Movimentações do WMS (extrato do produto – analítico, importado do PDF) ═════════
+(function(){
+ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const M={rows:[],ok:false,carregando:false,F:{loja:'',ini:'',fim:'',op:'',usr:'',rua:'',dir:'',q:''},pg:0,so:['data',-1],msg:''};
+ const fq=n=>Number(n||0).toLocaleString('pt-BR',{maximumFractionDigits:2});
+ const fd=d=>d?String(d).split('-').reverse().join('/'):'';
+ const rua=p=>{ const m=String(p||'').match(/^(\d+)[.\-]/); return m?m[1]:(p?'?':'—'); };
+ const opn=r=>r.doc_tipo||r.historico||'—';
+ const $=id=>document.getElementById(id);
+ const podeImportar=()=>!window._ACC||!_ACC.ok||_ACC.nivel==='importar';
+
+ // ---------- leitura do PDF ----------
+ const num=s=>{ const t=String(s||'').trim().replace(/\./g,'').replace(',','.'); const v=parseFloat(t); return isNaN(v)?0:v; };
+ const NUMRX='(-?[\\d.]*\\d,\\d+)';
+ const ROWRX=new RegExp('^(\\d{2}/\\d{2}/\\d{4})\\s+(.*?)\\s*\\b([A-Za-zÀ-ÿ]{2,8}):\\s*([A-Za-z0-9\\-/]+)\\s*(.*?)\\s*'+NUMRX+'\\s+'+NUMRX+'\\s+'+NUMRX+'\\s*$');
+ const ROWRX_SEMDOC=new RegExp('^(\\d{2}/\\d{2}/\\d{4})\\s+(.*?)\\s*'+NUMRX+'\\s+'+NUMRX+'\\s+'+NUMRX+'\\s*$');
+ const TITRX=/^(L[LT]\d{5,})\s*[-–]\s*(\S+)\s*(.*)$/i;
+ const CAB=/Documento\s+Tipo|Posi[cç][aã]o|Saldo\s+Final|Quantidades|Entrada\s+Sa[ií]da|Etiqueta|Movimento|Lote\/Validade|^Data\s+Descri/i;
+ const dIso=s=>{ const m=String(s).match(/(\d{2})\/(\d{2})\/(\d{4})/); return m?m[3]+'-'+m[2]+'-'+m[1]:null; };
+ // linhas (cada linha = textos dos itens na mesma altura, da esquerda para a direita) -> registros
+ function lerLinhas(linhas){
+  const st={loja:'',ini:null,fim:null,estoque:'',cod:'',ref:'',desc:''}, out=[], ign=[];
+  for(const L of linhas){
+   const s=L.join(' ').replace(/\s+/g,' ').trim(); if(!s) continue;
+   let m;
+   if((m=s.match(/Per[ií]odo:\s*(\d{2}\/\d{2}\/\d{4})\s*at[eé]\s*(\d{2}\/\d{2}\/\d{4})/i))){ st.ini=dIso(m[1]); st.fim=dIso(m[2]); }
+   if((m=s.match(/Estoque:\s*(.+)$/i))){ st.estoque=m[1].trim(); const e=st.estoque.toUpperCase(); if(/\bLL\b/.test(e)) st.loja='LL'; else if(/\bLT\b/.test(e)||/TRATORES/.test(e)&&!/\bLL\b/.test(e)) st.loja=st.loja||'LT'; }
+   if((m=s.match(TITRX))&&!/^\d{2}\//.test(s)){ st.cod=m[1].toUpperCase(); st.ref=m[2]; st.desc=m[3].trim(); continue; }
+   if(!/^\d{2}\/\d{2}\/\d{4}\b/.test(s)){ if(!CAB.test(s)&&!/Extrato|Per[ií]odo|Estoque:|Tipo de Opera|Grupo:|LOJAO|P[aá]gina|\d+\s*\/\s*\d+$/i.test(s)&&s.length>3) ign.push(s); continue; }
+   if(!st.cod){ ign.push(s); continue; }
+   let r=null;
+   if((m=s.match(ROWRX))){
+    const [,dt,hist,pref,docn,tail,e,sa,sf]=m;
+    let tipo='',pos='',etq='',usr='',lote='';
+    const pm=tail.match(/(^|\s)(\d+(?:\.\d+)+)(?=\s|$)/);
+    if(pm){ tipo=tail.slice(0,pm.index).trim(); pos=pm[2]; const resto=tail.slice(pm.index+pm[0].length).trim().split(/\s+/).filter(Boolean);
+      const iu=resto.findIndex(t=>/^[A-ZÀ-Ý][A-ZÀ-Ý0-9._-]{1,}$/.test(t)&&!/^\d+$/.test(t)); if(iu>=0){ usr=resto[iu]; etq=resto.slice(0,iu).join(' '); lote=resto.slice(iu+1).join(' '); } else { etq=resto.join(' '); } }
+    else { const tk=tail.split(/\s+/).filter(Boolean); const iu=tk.findIndex(t=>/^[A-ZÀ-Ý][A-ZÀ-Ý0-9._-]{2,}$/.test(t)); if(iu>=0){ tipo=tk.slice(0,iu).join(' '); usr=tk[iu]; lote=tk.slice(iu+1).join(' '); } else tipo=tail; }
+    r={data:dIso(dt),historico:hist.trim(),documento:docn,doc_tipo:tipo||pref,posicao:pos,etiqueta:etq,usuario:usr,lote:lote,entrada:num(e),saida:num(sa),saldo:num(sf)};
+   } else if((m=s.match(ROWRX_SEMDOC))){
+    r={data:dIso(m[1]),historico:m[2].trim(),documento:'',doc_tipo:'',posicao:'',etiqueta:'',usuario:'',lote:'',entrada:num(m[3]),saida:num(m[4]),saldo:num(m[5])};
+   }
+   if(r&&r.data){ r.cod_produto=st.cod; r.referencia=st.ref; r.descricao=st.desc; out.push(r); } else ign.push(s);
+  }
+  return {rows:out,ign,loja:st.loja,ini:st.ini,fim:st.fim,estoque:st.estoque};
+ }
+ // texto da página -> linhas (agrupa por altura Y e ordena por X)
+ function itensEmLinhas(items){
+  const ls=[]; items.forEach(it=>{ const t=String(it.str||'').trim(); if(!t) return; const x=it.transform[4], y=it.transform[5]; let L=ls.find(l=>Math.abs(l.y-y)<=2.5); if(!L){ L={y,a:[]}; ls.push(L); } L.a.push({x,t}); });
+  ls.sort((a,b)=>b.y-a.y); return ls.map(l=>l.a.sort((p,q)=>p.x-q.x).map(i=>i.t));
+ }
+ async function carregarPdfJs(){
+  if(window.pdfjsLib) return window.pdfjsLib;
+  const V='3.11.174', B='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/'+V+'/';
+  await new Promise((ok,er)=>{ const s=document.createElement('script'); s.src=B+'pdf.min.js'; s.onload=ok; s.onerror=()=>er(new Error('Não consegui carregar o leitor de PDF (sem internet?).')); document.head.appendChild(s); });
+  try{ const t=await (await fetch(B+'pdf.worker.min.js')).text(); window.pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([t],{type:'text/javascript'})); }catch(e){ window.pdfjsLib.GlobalWorkerOptions.workerSrc=B+'pdf.worker.min.js'; }
+  return window.pdfjsLib;
+ }
+ async function lerPdf(file,prog){
+  const lib=await carregarPdfJs(), pdf=await lib.getDocument({data:await file.arrayBuffer()}).promise, linhas=[];
+  for(let p=1;p<=pdf.numPages;p++){ const pg=await pdf.getPage(p), tc=await pg.getTextContent(); itensEmLinhas(tc.items).forEach(l=>linhas.push(l)); if(p%10===0||p===pdf.numPages) prog(p,pdf.numPages); pg.cleanup(); }
+  return lerLinhas(linhas);
+ }
+ window._movLerLinhas=lerLinhas; // para testes
+
+ // ---------- importação ----------
+ let ULT=null; // última leitura aguardando confirmação
+ function msgImp(h){ const e=$('m-imp-msg'); if(e) e.innerHTML=h; }
+ async function aoEscolher(file){
+  if(!file) return; ULT=null; $('m-imp-ok').hidden=true;
+  msgImp('⏳ Lendo o PDF… 0%');
+  try{
+   const r=await lerPdf(file,(p,n)=>msgImp('⏳ Lendo o PDF… página '+p+' de '+n+' ('+Math.round(p/n*100)+'%)'));
+   const sel=$('m-imp-loja').value; const loja=sel||r.loja;
+   if(!r.rows.length){ msgImp('⚠️ Não encontrei movimentações nesse PDF.'+(r.ign.length?'<br><small>Linhas que não entendi (exemplo):<br>'+r.ign.slice(0,6).map(esc).join('<br>')+'</small>':'')); return; }
+   const datas=r.rows.map(x=>x.data).sort(), ini=r.ini||datas[0], fim=r.fim||datas[datas.length-1];
+   ULT={rows:r.rows,loja,ini,fim,arquivo:file.name};
+   const prev=r.rows.slice(0,4).map(x=>`<tr><td>${fd(x.data)}</td><td>${esc(x.cod_produto)}</td><td>${esc(x.historico)}</td><td>${esc(x.documento)}</td><td>${esc(x.doc_tipo)}</td><td>${esc(x.posicao)}</td><td>${esc(x.usuario)}</td><td>${fq(x.entrada)}</td><td>${fq(x.saida)}</td><td>${fq(x.saldo)}</td></tr>`).join('');
+   msgImp(`✅ <b>${r.rows.length.toLocaleString('pt-BR')}</b> movimentações lidas · período <b>${fd(ini)} a ${fd(fim)}</b> · filial <b>${loja||'não identificada — escolha ao lado'}</b>`+(r.ign.length?` · <span style="color:var(--mu)">${r.ign.length} linha(s) ignoradas</span>`:'')+
+     `<div class="tw" style="margin-top:.4rem"><table class="pft"><thead><tr><th>Data</th><th>Produto</th><th>Histórico</th><th>Doc.</th><th>Tipo</th><th>Posição</th><th>Usuário</th><th>Entr.</th><th>Saída</th><th>Saldo</th></tr></thead><tbody>${prev}</tbody></table></div>`+
+     `<small style="color:var(--mu)">Ao importar, as movimentações já gravadas da filial ${loja||'?'} entre ${fd(ini)} e ${fd(fim)} são substituídas pelas deste arquivo.</small>`);
+   $('m-imp-ok').hidden=!loja; if(!loja) msgImp($('m-imp-msg').innerHTML+'<br>⚠️ Escolha a filial para poder importar.');
+  }catch(e){ console.warn('[mov pdf]',e); msgImp('❌ '+esc(e.message||e)); }
+ }
+ async function importar(){
+  if(!ULT) return; const loja=$('m-imp-loja').value||ULT.loja; if(!loja){ msgImp('⚠️ Escolha a filial.'); return; }
+  const b=$('m-imp-ok'); b.disabled=true;
+  try{
+   msgImp('⏳ Apagando as movimentações do mesmo período da filial '+loja+'…');
+   const {error:de}=await _sb.from('wms_mov').delete().eq('loja',loja).gte('data',ULT.ini).lte('data',ULT.fim); if(de) throw de;
+   const R=ULT.rows, N=R.length; let ok=0;
+   for(let i=0;i<N;i+=500){ const lote=R.slice(i,i+500).map(x=>({loja,cod_produto:x.cod_produto,referencia:x.referencia,descricao:x.descricao,data:x.data,historico:x.historico,documento:x.documento,doc_tipo:x.doc_tipo,posicao:x.posicao,etiqueta:x.etiqueta,usuario:x.usuario,lote:x.lote,entrada:x.entrada,saida:x.saida,saldo:x.saldo,periodo_ini:ULT.ini,periodo_fim:ULT.fim,arquivo:ULT.arquivo}));
+    const {error}=await _sb.from('wms_mov').insert(lote); if(error) throw error; ok+=lote.length; msgImp('⏳ Gravando… '+ok.toLocaleString('pt-BR')+' de '+N.toLocaleString('pt-BR')); }
+   msgImp('✅ '+N.toLocaleString('pt-BR')+' movimentações gravadas ('+loja+', '+fd(ULT.ini)+' a '+fd(ULT.fim)+').'); ULT=null; b.hidden=true;
+   await carregar(true); desenha();
+  }catch(e){ console.warn('[mov import]',e); msgImp('❌ '+esc(e.message||e)); }
+  finally{ b.disabled=false; }
+ }
+
+ // ---------- dados ----------
+ async function carregar(force){
+  if(M.ok&&!force) return; if(M.carregando) return; M.carregando=true;
+  try{
+   const COLS='loja,cod_produto,referencia,descricao,data,historico,documento,doc_tipo,posicao,etiqueta,usuario,lote,entrada,saida,saldo', out=[]; let de=0;
+   for(;;){ const {data,error}=await _sb.from('wms_mov').select(COLS).order('data',{ascending:true}).order('id',{ascending:true}).range(de,de+999); if(error) throw error; out.push(...data); if(data.length<1000) break; de+=1000; }
+   out.forEach(r=>{ r.entrada=Number(r.entrada)||0; r.saida=Number(r.saida)||0; r.saldo=r.saldo==null?null:Number(r.saldo); r._rua=rua(r.posicao); r._op=opn(r); r._s=[r.cod_produto,r.referencia,r.descricao,r.posicao,r.documento,r.historico,r.usuario].join(' ').toLowerCase(); });
+   M.rows=out; M.ok=true; M.msg='';
+  }catch(e){ console.warn('[mov]',e); M.msg='Não consegui carregar as movimentações: '+(e.message||e); }
+  finally{ M.carregando=false; }
+ }
+ function filtradas(ex){
+  const F=M.F, q=F.q.toLowerCase().split(';').map(t=>t.trim()).filter(Boolean);
+  return M.rows.filter(r=>(ex==='loja'||!F.loja||r.loja===F.loja)&&(!F.ini||r.data>=F.ini)&&(!F.fim||r.data<=F.fim)&&(ex==='op'||!F.op||r._op===F.op)&&(ex==='usr'||!F.usr||r.usuario===F.usr)&&(ex==='rua'||!F.rua||r._rua===F.rua)&&(!F.dir||(F.dir==='E'?r.entrada>0:r.saida>0))&&(!q.length||q.some(t=>r._s.includes(t))));
+ }
+ const agrup=(L,kf)=>{ const m=new Map(); L.forEach(r=>{ const k=kf(r); let o=m.get(k); if(!o){ o={k,n:0,e:0,s:0}; m.set(k,o); } o.n++; o.e+=r.entrada; o.s+=r.saida; }); return [...m.values()]; };
+
+ // ---------- desenho ----------
+ function barrasH(el,L,campo,titulo){
+  const mx=Math.max(1,...L.map(o=>o.n)), fk=campo==='Rua'?'rua':campo==='op'?'op':campo==='usr'?'usr':'';
+  return L.length?L.map(o=>`<div class="mv-b" ${fk?`data-mvf="${fk}" `:''}data-v="${esc(o.k)}" title="${esc(o.k)}: ${o.n} movimentações · entradas ${fq(o.e)} · saídas ${fq(o.s)}" style="display:grid;grid-template-columns:minmax(6rem,34%) 1fr auto;gap:.5rem;align-items:center;margin:.22rem 0;${fk?'cursor:pointer;':''}font-size:.8rem"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${campo==='Rua'?'Rua '+esc(o.k):esc(o.k)}</span><span style="background:var(--s2);border-radius:4px;height:.9rem;display:block"><span style="display:block;height:100%;width:${(o.n/mx*100).toFixed(1)}%;background:var(--y);border-radius:4px"></span></span><b style="font-variant-numeric:tabular-nums">${o.n.toLocaleString('pt-BR')}</b></div>`).join(''):'<p class="mu">Sem dados.</p>';
+ }
+ function graficoDia(L){
+  const d=agrup(L,r=>r.data).sort((a,b)=>a.k<b.k?-1:1); if(!d.length) return '<p class="mu">Sem dados.</p>';
+  const W=1000,H=210,Lm=44,Rm=8,T=10,B=34,pw=W-Lm-Rm,ph=H-T-B, mx=Math.max(1,...d.map(o=>Math.max(o.e,o.s))), sl=pw/d.length, bw=Math.max(1.5,Math.min(14,sl*.38)), yy=v=>T+ph*(1-v/mx);
+  let g=''; for(let i=0;i<=4;i++){ const v=mx*i/4; g+=`<line x1="${Lm}" x2="${W-Rm}" y1="${yy(v).toFixed(1)}" y2="${yy(v).toFixed(1)}" stroke="var(--ln)"/><text x="${Lm-5}" y="${(yy(v)+4).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--mu)">${fq(Math.round(v))}</text>`; }
+  const pas=Math.max(1,Math.ceil(d.length/14));
+  d.forEach((o,i)=>{ const cx=Lm+sl*i+sl/2; g+=`<rect x="${(cx-bw-1).toFixed(1)}" y="${yy(o.e).toFixed(1)}" width="${bw.toFixed(1)}" height="${(ph*o.e/mx).toFixed(1)}" fill="var(--ok)" rx="1.5"><title>${fd(o.k)}: entradas ${fq(o.e)} · saídas ${fq(o.s)} · ${o.n} movimentações</title></rect><rect x="${(cx+1).toFixed(1)}" y="${yy(o.s).toFixed(1)}" width="${bw.toFixed(1)}" height="${(ph*o.s/mx).toFixed(1)}" fill="var(--bad)" rx="1.5"><title>${fd(o.k)}: entradas ${fq(o.e)} · saídas ${fq(o.s)} · ${o.n} movimentações</title></rect>`; if(i%pas===0) g+=`<text x="${cx.toFixed(1)}" y="${H-14}" text-anchor="middle" font-size="9.5" fill="var(--mu)">${fd(o.k).slice(0,5)}</text>`; });
+  return `<div style="display:flex;gap:1rem;font-size:.76rem;margin-bottom:.3rem"><span><i style="display:inline-block;width:.7rem;height:.7rem;background:var(--ok);border-radius:2px"></i> Entradas</span><span><i style="display:inline-block;width:.7rem;height:.7rem;background:var(--bad);border-radius:2px"></i> Saídas</span></div><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="Entradas e saídas por dia">${g}</svg>`;
+ }
+ function opts(L,key,sel,todos){ const v=[...new Set(L.map(key).filter(x=>x&&x!=='—'))].sort((a,b)=>String(a).localeCompare(String(b),'pt-BR',{numeric:true})); return `<option value="">${todos}</option>`+v.map(x=>`<option value="${esc(x)}"${x===sel?' selected':''}>${esc(x)}</option>`).join(''); }
+ function desenha(){
+  const app=$('m-app'); if(!app) return;
+  const F=M.F, L=filtradas();
+  if(M.msg){ $('m-kp').innerHTML=''; $('m-ch').innerHTML=`<p class="nt">${esc(M.msg)}</p>`; $('m-tb').innerHTML=''; return; }
+  if(!M.rows.length){ $('m-fl').innerHTML=''; $('m-fl').style.display='none'; $('m-kp').innerHTML=''; $('m-ch').innerHTML=`<p class="nt">${M.carregando?'⏳ Carregando…':'Ainda não há movimentações importadas. '+(podeImportar()?'Use o botão "Importar PDF" acima.':'Peça para quem importa os dados enviar o PDF.')}</p>`; $('m-tb').innerHTML=''; return; }
+  const base=M.rows; $('m-fl').style.display='flex';
+  $('m-fl').innerHTML=
+   `<label class="fl">Filial<select class="gsel" data-mf="loja"><option value="">Todas</option>${['LT','LL'].filter(l=>base.some(r=>r.loja===l)).map(l=>`<option value="${l}"${F.loja===l?' selected':''}>${l}</option>`).join('')}</select></label>`+
+   `<label class="fl">De<input class="gin" type="date" data-mf="ini" value="${F.ini}"></label><label class="fl">Até<input class="gin" type="date" data-mf="fim" value="${F.fim}"></label>`+
+   `<label class="fl">Operação<select class="gsel" data-mf="op">${opts(filtradas('op'),r=>r._op,F.op,'Todas')}</select></label>`+
+   `<label class="fl">Usuário<select class="gsel" data-mf="usr">${opts(filtradas('usr'),r=>r.usuario,F.usr,'Todos')}</select></label>`+
+   `<label class="fl">Rua<select class="gsel" data-mf="rua">${opts(filtradas('rua'),r=>r._rua,F.rua,'Todas')}</select></label>`+
+   `<label class="fl">Movimento<select class="gsel" data-mf="dir"><option value="">Entradas e saídas</option><option value="E"${F.dir==='E'?' selected':''}>Só entradas</option><option value="S"${F.dir==='S'?' selected':''}>Só saídas</option></select></label>`+
+   `<label class="fl grow">Buscar<input class="gin" type="search" data-mf="q" placeholder="Código, descrição, posição, documento… (vários com ;)" value="${esc(F.q)}"></label>`;
+  const ent=L.reduce((a,r)=>a+r.entrada,0), sai=L.reduce((a,r)=>a+r.saida,0), sk=new Set(L.map(r=>r.loja+r.cod_produto)), us=new Set(L.map(r=>r.usuario).filter(Boolean)), ps=new Set(L.map(r=>r.posicao).filter(Boolean)), dc=new Set(L.map(r=>r.documento).filter(Boolean));
+  const K=(l,v,s)=>`<div class="k"><span>${l}</span><b>${v}</b>${s?`<small>${s}</small>`:''}</div>`;
+  $('m-kp').innerHTML=K('Movimentações',L.length.toLocaleString('pt-BR'),sk.size.toLocaleString('pt-BR')+' itens diferentes')+K('Entradas',fq(ent),'quantidade')+K('Saídas',fq(sai),'quantidade')+K('Saldo do período',(ent-sai>0?'+':'')+fq(ent-sai),'entradas − saídas')+K('Usuários',us.size,'que movimentaram')+K('Posições',ps.size.toLocaleString('pt-BR'),'endereços diferentes')+K('Documentos',dc.size.toLocaleString('pt-BR'),'');
+  const top=(a,n)=>a.sort((x,y)=>y.n-x.n).slice(0,n);
+  const prod=top(agrup(L,r=>r.cod_produto+'\u0001'+(r.referencia||'')+' '+(r.descricao||'')),10).map(o=>({...o,k:o.k.split('\u0001').join(' · ')}));
+  $('m-ch').innerHTML=
+   `<div class="pn w2"><h3>Entradas e saídas por dia</h3>${graficoDia(L)}</div>`+
+   `<div class="pn"><h3>Por operação <small class="mu" style="font-weight:400">clique para filtrar</small></h3>${barrasH(0,top(agrup(L,r=>r._op),12),'op')}</div>`+
+   `<div class="pn"><h3>Por usuário <small class="mu" style="font-weight:400">clique para filtrar</small></h3>${barrasH(0,top(agrup(L.filter(r=>r.usuario),r=>r.usuario),12),'usr')}</div>`+
+   `<div class="pn"><h3>Por rua <small class="mu" style="font-weight:400">clique para filtrar</small></h3>${barrasH(0,top(agrup(L.filter(r=>r._rua!=='—'),r=>r._rua),15).sort((a,b)=>String(a.k).localeCompare(String(b.k),'pt-BR',{numeric:true})),'Rua')}</div>`+
+   `<div class="pn"><h3>Itens mais movimentados</h3>${barrasH(0,prod,'')}</div>`;
+  // tabela
+  const so=M.so, cmp=(a,b)=>{ const x=a[so[0]],y=b[so[0]]; return (x>y?1:x<y?-1:0)*so[1]; }, T=[...L].sort(cmp), PP=100, np=Math.max(1,Math.ceil(T.length/PP)); if(M.pg>=np) M.pg=np-1;
+  const col=(k,l,al)=>`<th><button type="button" data-mso="${k}" style="${al?'text-align:'+al:''}">${l}${so[0]===k?(so[1]>0?' ▲':' ▼'):''}</button></th>`;
+  $('m-tb').innerHTML=`<div class="pn"><h3>Detalhe das movimentações <span style="display:flex;gap:.4rem;align-items:center"><small class="mu" style="font-weight:400">${T.length.toLocaleString('pt-BR')} linhas</small><button type="button" class="bt" data-mcsv="1" style="padding:.2rem .6rem;font-size:.76rem">⬇ CSV</button></span></h3><div class="tw"><table class="pft"><thead><tr>${col('data','Data')}${col('loja','Filial')}${col('cod_produto','Produto')}${col('descricao','Descrição')}${col('_op','Operação')}${col('documento','Documento')}${col('posicao','Posição')}${col('usuario','Usuário')}${col('entrada','Entrada','right')}${col('saida','Saída','right')}${col('saldo','Saldo','right')}</tr></thead><tbody>`+
+   T.slice(M.pg*PP,(M.pg+1)*PP).map(r=>`<tr><td>${fd(r.data)}</td><td>${r.loja}</td><td><b>${esc(r.cod_produto)}</b><br><small class="mu">${esc(r.referencia||'')}</small></td><td>${esc(r.descricao||'')}</td><td>${esc(r._op)}</td><td>${esc(r.documento||'')}</td><td>${esc(r.posicao||'')}</td><td>${esc(r.usuario||'')}</td><td style="text-align:right;color:${r.entrada?'var(--ok)':'var(--mu)'}">${r.entrada?fq(r.entrada):'—'}</td><td style="text-align:right;color:${r.saida?'var(--bad)':'var(--mu)'}">${r.saida?fq(r.saida):'—'}</td><td style="text-align:right">${r.saldo==null?'':fq(r.saldo)}</td></tr>`).join('')+
+   `</tbody></table></div><div style="display:flex;gap:.5rem;align-items:center;justify-content:center;margin-top:.6rem"><button type="button" class="bt" data-mpg="-1"${M.pg<=0?' disabled':''}>‹ Anterior</button><span class="mu" style="font-size:.82rem">Página ${M.pg+1} de ${np}</span><button type="button" class="bt" data-mpg="1"${M.pg>=np-1?' disabled':''}>Próxima ›</button></div></div>`;
+  const n=['loja','ini','fim','op','usr','rua','dir','q'].filter(k=>F[k]).length; const c=$('m-clr'); if(c){ c.hidden=!n; c.textContent='🗑️ Limpar filtros ('+n+')'; }
+ }
+ function csv(){
+  const L=filtradas().sort((a,b)=>a.data<b.data?-1:1), H=['Data','Filial','Produto','Referência','Descrição','Histórico','Documento','Tipo','Posição','Usuário','Entrada','Saída','Saldo'];
+  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const t='﻿'+H.join(';')+'\n'+L.map(r=>[fd(r.data),r.loja,r.cod_produto,r.referencia,r.descricao,r.historico,r.documento,r.doc_tipo,r.posicao,r.usuario,String(r.entrada).replace('.',','),String(r.saida).replace('.',','),r.saldo==null?'':String(r.saldo).replace('.',',')].map(q).join(';')).join('\n');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([t],{type:'text/csv;charset=utf-8'})); a.download='movimentacoes-wms.csv'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+ }
+
+ // ---------- eventos ----------
+ let _ligou=false;
+ function liga(){
+  if(_ligou) return; _ligou=true;
+  const app=$('m-app');
+  app.addEventListener('input',e=>{ const t=e.target; if(t.dataset.mf==='q'){ M.F.q=t.value; M.pg=0; clearTimeout(liga._t); liga._t=setTimeout(()=>{ const p=t.selectionStart; desenha(); const n=app.querySelector('[data-mf=q]'); if(n){ n.focus(); try{ n.setSelectionRange(p,p); }catch(_){} } },250); } });
+  app.addEventListener('change',e=>{ const t=e.target; if(t.dataset.mf&&t.dataset.mf!=='q'){ M.F[t.dataset.mf]=t.value; M.pg=0; desenha(); } if(t.id==='m-imp-file') aoEscolher(t.files[0]); });
+  app.addEventListener('click',e=>{
+   const b=e.target.closest('[data-mvf]'); if(b){ const k=b.dataset.mvf, v=b.dataset.v; M.F[k]=M.F[k]===v?'':v; M.pg=0; desenha(); return; }
+   const so=e.target.closest('[data-mso]'); if(so){ const k=so.dataset.mso; M.so=M.so[0]===k?[k,-M.so[1]]:[k,(k==='data'||k==='entrada'||k==='saida')?-1:1]; desenha(); return; }
+   const pg=e.target.closest('[data-mpg]'); if(pg){ M.pg+=+pg.dataset.mpg; desenha(); return; }
+   if(e.target.closest('[data-mcsv]')){ csv(); return; }
+   if(e.target.closest('#m-clr')){ M.F={loja:'',ini:'',fim:'',op:'',usr:'',rua:'',dir:'',q:''}; M.pg=0; desenha(); return; }
+   if(e.target.closest('#m-imp-btn')){ const p=$('m-imp'); p.hidden=!p.hidden; return; }
+   if(e.target.closest('#m-imp-ok')){ importar(); return; }
+  });
+ }
+ window.bootM=async function(){
+  liga(); const ib=$('m-imp-btn'); if(ib) ib.hidden=!podeImportar();
+  desenha(); await carregar(false); desenha();
+ };
 })();
 </script>
 </body>
