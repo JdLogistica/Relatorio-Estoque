@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261211-1528">
+<meta name="version" content="20261212-0824">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -7570,7 +7570,7 @@ async function renderErros(){
 // ═══════════════════════════════════════════════════════
 // CALENDÁRIO — férias e folgas dos funcionários (tabelas funcionarios e ausencias; edição só administrador)
 // ═══════════════════════════════════════════════════════
-const CAL={ano:new Date().getFullYear(),F:{loja:'',funcao:''},func:[],aus:[],sel:new Set(),pick:new Set(),admin:false,email:'',ready:false,tipo:'Férias',obs:'',pular:false,anchor:null,ini:null,erro:'',msg:'',busy:false,verInativos:false,fOpen:false,hora:'13:00'};
+const CAL={ano:new Date().getFullYear(),F:{loja:'',funcao:''},func:[],aus:[],sel:new Set(),pick:new Set(),admin:false,email:'',ready:false,tipo:'Férias',obs:'',pular:false,anchor:null,ini:null,erro:'',msg:'',busy:false,verInativos:false,fOpen:false,hora:'13:00',gmes:-1};
 const CAL_FUNCOES=['Vendedor','Separação/Conferência','Outro'];
 const CAL_COR={'Férias':'#f59e0b','Folga':'#38bdf8','Outro':'#a78bfa','Falta':'#ef4444','Entrada':'#34d399','Saída':'#fb923c'}; // (cores por tipo não são mais usadas na tela)
 const CAL_ICO={'Férias':'🌴','Folga':'😴','Outro':'📝','Falta':'🚫','Entrada':'⏰','Saída':'🚪'};
@@ -7703,23 +7703,42 @@ function calResumoHtml(){
 }
 // gráfico pequeno: funcionários ativos presentes (colunas, média por dia útil) × total de ativos (linha), mês a mês
 function calGrafHtml(){
-  const L=calFuncFiltrados().filter(f=>f.ativo), tot=L.length, y=CAL.ano;
+  const L=calFuncFiltrados().filter(f=>f.ativo), tot=L.length, y=CAL.ano, gm=CAL.gmes;
+  const chips=`<div style="display:flex;gap:.25rem;flex-wrap:wrap;margin:.4rem 0 .6rem"><button type="button" class="bt${gm<0?' on':''}" data-cgm="-1" style="font-size:.74rem;padding:.2rem .55rem${gm<0?';background:var(--y);color:#0a0a0a;border-color:var(--y);font-weight:700':''}">Ano todo</button>`+CAL_MES.map((n,i)=>`<button type="button" class="bt" data-cgm="${i}" style="font-size:.74rem;padding:.2rem .5rem${gm===i?';background:var(--y);color:#0a0a0a;border-color:var(--y);font-weight:700':''}">${n.slice(0,3)}</button>`).join('')+`</div>`;
+  const filtro=CAL.F.loja||CAL.F.funcao?' · filtro: '+[CAL.F.loja,CAL.F.funcao].filter(Boolean).join(' / '):'';
   if(!tot) return '<h3 style="margin-top:0">👥 Funcionários ativos × total <small style="font-weight:400;color:var(--mu)">— nenhum funcionário ativo no filtro</small></h3>';
   const ids=new Set(L.map(f=>f.id)), nm=new Map(L.map(f=>[f.id,f.nome]));
-  const mes=Array.from({length:12},()=>new Set()); // por mês: funcionários (pessoas) que têm férias em algum dia do mês
-  CAL.aus.forEach(a=>{ if(a.tipo!=='Férias'||!ids.has(a.funcionario_id)||a.data.slice(0,4)!==String(y)) return; mes[+a.data.slice(5,7)-1].add(a.funcionario_id); });
-  const dados=mes.map(S=>({aus:S.size,pres:tot-S.size,nomes:[...S].map(id=>nm.get(id)).sort()}));
-  const W=1000,H=192,Lm=34,R=12,T=22,B=40,pw=W-Lm-R,ph=H-T-B,sl=pw/12,mx=Math.max(tot*1.15,tot+1), yy=v=>T+ph*(1-v/mx);
+  const W=1000,H=192,Lm=34,R=12,T=22,B=40,pw=W-Lm-R,ph=H-T-B,mx=Math.max(tot*1.15,tot+1), yy=v=>T+ph*(1-v/mx);
   let g=''; const passo=tot>=20?Math.ceil(tot/4/5)*5:Math.max(1,Math.ceil(tot/4));
   for(let v=0;v<=tot;v+=passo) g+=`<line x1="${Lm}" x2="${W-R}" y1="${yy(v).toFixed(1)}" y2="${yy(v).toFixed(1)}" stroke="var(--ln)"/><text x="${Lm-5}" y="${(yy(v)+4).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--mu)">${v}</text>`;
-  dados.forEach((d,i)=>{ const bx=Lm+sl*i+sl*.2, bw=sl*.6, bh=ph*d.pres/mx;
-    if(d.aus>0){ const ch=Math.max(3,ph*d.aus/mx); g+=`<rect x="${bx.toFixed(1)}" y="${(T+ph-bh-ch).toFixed(1)}" width="${bw.toFixed(1)}" height="${ch.toFixed(1)}" rx="2" fill="var(--bad)" opacity=".85"/>`; }
-    g+=`<rect x="${bx.toFixed(1)}" y="${(T+ph-bh).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="var(--y)"><title>${CAL_MES[i]}: ${d.pres} funcionário(s) ativo(s) sem férias, de ${tot} no total${d.aus?'\nDe férias ('+d.aus+'): '+d.nomes.join(', '):''}</title></rect>`+
-       `<text x="${(bx+bw/2).toFixed(1)}" y="${(T+ph-bh+13).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="800" fill="#111">${d.pres}</text>`+
-       `<text x="${(bx+bw/2).toFixed(1)}" y="${H-22}" text-anchor="middle" font-size="10" fill="var(--mu)">${CAL_MES[i].slice(0,3)}</text>`+
-       `<text x="${(bx+bw/2).toFixed(1)}" y="${H-8}" text-anchor="middle" font-size="10.5" font-weight="${d.aus?800:400}" fill="${d.aus?'var(--bad)':'var(--mu)'}">${d.aus?'−'+d.aus:'0'}</text>`; });
+  let tit, sub, aria;
+  if(gm>=0){
+    // visão diária do mês escolhido: quem está fora (férias, folga, falta ou outro) em cada dia
+    const nd=new Date(Date.UTC(y,gm+1,0)).getUTCDate(), sl=pw/nd, F=calFeriados(y), SEMA=['D','S','T','Q','Q','S','S'];
+    const dia=Array.from({length:nd},()=>new Map());
+    CAL.aus.forEach(a=>{ if(!['Férias','Folga','Falta','Outro'].includes(a.tipo)||!ids.has(a.funcionario_id)||a.data.slice(0,7)!==y+'-'+String(gm+1).padStart(2,'0')) return; dia[+a.data.slice(8,10)-1].set(a.funcionario_id,a.tipo); });
+    dia.forEach((M,i)=>{ const d=i+1, iso=_cIso(y,gm,d), dow=_cDow(iso), bx=Lm+sl*i+sl*.15, bw=sl*.7, aus=M.size, pres=tot-aus, bh=ph*pres/mx, fds=dow===0||dow===6, nomes=[...M].map(([id,t])=>nm.get(id)+' ('+t+')').sort();
+      if(aus>0){ const ch=Math.max(3,ph*aus/mx); g+=`<rect x="${bx.toFixed(1)}" y="${(T+ph-bh-ch).toFixed(1)}" width="${bw.toFixed(1)}" height="${ch.toFixed(1)}" rx="2" fill="var(--bad)" opacity=".85"/>`; }
+      g+=`<rect x="${bx.toFixed(1)}" y="${(T+ph-bh).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="2" fill="var(--y)" opacity="${fds?.55:1}"><title>${_cDmy(iso)} (${['dom','seg','ter','qua','qui','sex','sáb'][dow]})${F[iso]?' · '+F[iso]:''}: ${pres} de ${tot} funcionário(s) ativo(s) disponíveis${aus?'\nFora ('+aus+'): '+nomes.join(', '):''}</title></rect>`+
+        (sl>=22?`<text x="${(bx+bw/2).toFixed(1)}" y="${(T+ph-bh+12).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="800" fill="#111">${pres}</text>`:'')+
+        `<text x="${(bx+bw/2).toFixed(1)}" y="${H-24}" text-anchor="middle" font-size="9.5" font-weight="${iso===new Date().toLocaleDateString('sv-SE')?800:400}" fill="${F[iso]?'var(--bad)':'var(--mu)'}">${d}</text>`+
+        `<text x="${(bx+bw/2).toFixed(1)}" y="${H-13}" text-anchor="middle" font-size="8.5" fill="var(--mu)">${SEMA[dow]}</text>`+
+        `<text x="${(bx+bw/2).toFixed(1)}" y="${H-2}" text-anchor="middle" font-size="9.5" font-weight="${aus?800:400}" fill="${aus?'var(--bad)':'var(--mu)'}">${aus?'−'+aus:'0'}</text>`; });
+    tit=`${CAL_MES[gm]} de ${y}`; sub=`colunas: ativos disponíveis no dia · topo vermelho e número vermelho abaixo do dia: funcionários fora (férias, folga, falta ou outro) · linha: total de ativos${filtro}`; aria='Funcionários disponíveis por dia';
+  } else {
+    const sl=pw/12, mes=Array.from({length:12},()=>new Set()); // por mês: funcionários (pessoas) que têm férias em algum dia do mês
+    CAL.aus.forEach(a=>{ if(a.tipo!=='Férias'||!ids.has(a.funcionario_id)||a.data.slice(0,4)!==String(y)) return; mes[+a.data.slice(5,7)-1].add(a.funcionario_id); });
+    const dados=mes.map(S=>({aus:S.size,pres:tot-S.size,nomes:[...S].map(id=>nm.get(id)).sort()}));
+    dados.forEach((d,i)=>{ const bx=Lm+sl*i+sl*.2, bw=sl*.6, bh=ph*d.pres/mx;
+      if(d.aus>0){ const ch=Math.max(3,ph*d.aus/mx); g+=`<rect x="${bx.toFixed(1)}" y="${(T+ph-bh-ch).toFixed(1)}" width="${bw.toFixed(1)}" height="${ch.toFixed(1)}" rx="2" fill="var(--bad)" opacity=".85"/>`; }
+      g+=`<rect data-cgm="${i}" style="cursor:pointer" x="${bx.toFixed(1)}" y="${(T+ph-bh).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="var(--y)"><title>${CAL_MES[i]}: ${d.pres} funcionário(s) ativo(s) sem férias, de ${tot} no total${d.aus?'\nDe férias ('+d.aus+'): '+d.nomes.join(', '):''}\n(clique para ver dia a dia)</title></rect>`+
+         `<text x="${(bx+bw/2).toFixed(1)}" y="${(T+ph-bh+13).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="800" fill="#111" pointer-events="none">${d.pres}</text>`+
+         `<text data-cgm="${i}" style="cursor:pointer" x="${(bx+bw/2).toFixed(1)}" y="${H-22}" text-anchor="middle" font-size="10" fill="var(--mu)">${CAL_MES[i].slice(0,3)}</text>`+
+         `<text x="${(bx+bw/2).toFixed(1)}" y="${H-8}" text-anchor="middle" font-size="10.5" font-weight="${d.aus?800:400}" fill="${d.aus?'var(--bad)':'var(--mu)'}">${d.aus?'−'+d.aus:'0'}</text>`; });
+    tit=String(y); sub=`colunas: ativos que não estão de férias no mês · topo vermelho e número vermelho abaixo do mês: funcionários de férias · linha: total de ativos · clique num mês para ver dia a dia${filtro}`; aria='Funcionários ativos por mês e total';
+  }
   g+=`<line x1="${Lm}" x2="${W-R}" y1="${yy(tot).toFixed(1)}" y2="${yy(tot).toFixed(1)}" stroke="var(--bad)" stroke-width="1.8" stroke-dasharray="6 4"/><text x="${Lm+4}" y="${(yy(tot)-5).toFixed(1)}" text-anchor="start" font-size="11" font-weight="700" fill="var(--bad)">Total de ativos: ${tot}</text>`;
-  return `<h3 style="margin-top:0">👥 Funcionários ativos × total — ${y} <small style="font-weight:400;color:var(--mu)">— colunas: ativos que não estão de férias no mês · topo vermelho e número vermelho abaixo do mês: funcionários de férias · linha: total de ativos${CAL.F.loja||CAL.F.funcao?' · filtro: '+[CAL.F.loja,CAL.F.funcao].filter(Boolean).join(' / '):''}</small></h3><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="Funcionários ativos por mês e total">${g}</svg>`;
+  return `<h3 style="margin:0">👥 Funcionários ativos × total — ${tit} <small style="font-weight:400;color:var(--mu)">— ${sub}</small></h3>${chips}<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="${aria}">${g}</svg>`;
 }
 function calDesenha(partes){
   const cg=document.getElementById('cg'); if(!cg) return;
@@ -7780,7 +7799,8 @@ document.addEventListener('click',async e=>{
     else if(e.shiftKey&&CAL.anchor){ faixa(CAL.anchor,iso).forEach(x=>CAL.sel.add(x)); CAL.ini=null; }
     else { CAL.sel.has(iso)?CAL.sel.delete(iso):CAL.sel.add(iso); CAL.anchor=iso; }
     CAL.msg=''; calDesenha(['topo','cal','acao']); return; }
-  const mm=e.target.closest('[data-cm]'); if(mm){ const m=+mm.dataset.cm, nd=new Date(Date.UTC(CAL.ano,m+1,0)).getUTCDate(), dias=Array.from({length:nd},(_,i)=>_cIso(CAL.ano,m,i+1)), todos=dias.every(x=>CAL.sel.has(x)); dias.forEach(x=>todos?CAL.sel.delete(x):CAL.sel.add(x)); CAL.ini=null; calDesenha(['topo','cal','acao']); return; }
+  const gb=e.target.closest('[data-cgm]'); if(gb&&gb.closest('#cl-graf')){ CAL.gmes=+gb.dataset.cgm; calDesenha(['graf']); return; }
+  const mm=e.target.closest('[data-cm]'); if(mm){ CAL.gmes=+mm.dataset.cm; const m=+mm.dataset.cm, nd=new Date(Date.UTC(CAL.ano,m+1,0)).getUTCDate(), dias=Array.from({length:nd},(_,i)=>_cIso(CAL.ano,m,i+1)), todos=dias.every(x=>CAL.sel.has(x)); dias.forEach(x=>todos?CAL.sel.delete(x):CAL.sel.add(x)); CAL.ini=null; calDesenha(['topo','cal','acao','graf']); return; }
   const fr=e.target.closest('[data-cfr]'); if(fr){ const id=+fr.dataset.cfr; CAL.pick.has(id)?CAL.pick.delete(id):CAL.pick.add(id); calDesenha(['func','cal','acao','resumo']); return; }
   const b=e.target.closest('[data-cl]'); if(!b) return; const a=b.dataset.cl;
   if(a==='tipo'){ if(CAL.tipo!==b.dataset.t){ CAL.tipo=b.dataset.t; CAL.sel.clear(); CAL.ini=null; CAL.anchor=null; CAL.msg=''; } calDesenha(['topo','cal','acao']); return; }
