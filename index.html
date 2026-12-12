@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261212-0824">
+<meta name="version" content="20261212-0902">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -3309,7 +3309,9 @@ function warehouse3d(tab,c,el){
   const solta=e=>{ pts.delete(e.pointerId); if(pts.size<2) pz=null; }; document.addEventListener('pointerup',solta); document.addEventListener('pointercancel',solta);
   const fim=()=>{ dr=null; setTimeout(()=>{ window._whMoved=false; },60); if(window._whLite){ window._whLite=false; window._whRedraw&&window._whRedraw(); } }; document.addEventListener('pointerup',fim); document.addEventListener('pointercancel',fim);
   document.addEventListener('click',e=>{ if(window._whMoved){ window._whMoved=false; e.stopPropagation(); e.preventDefault(); } },true); }
- const PW=window._PWMS, cadAll=(PW&&PW.cad||[]).filter(cc=>!(GF.lj&&cc.loja!==GF.lj));
+ // endereços do cadastro do WMS (inclusive vazios) só aparecem sem filtro de item; com filtro de código, descrição, marca, busca ou situação, só os endereços dos itens que passam; filtro de locação vale também para o endereço
+ const PW=window._PWMS, itemF=!!(GF.cod||GF.desc||GF.m||GF.lc||GF.pr||S.sp.q||Object.values(S.sp.sel||{}).some(Boolean));
+ const cadAll=itemF?[]:(PW&&PW.cad||[]).filter(cc=>(!GF.lj||_mv(GF.lj,cc.loja))&&(!GF.loc||_gfL()([cc.rua,cc.predio,cc.nivel,cc.apto].join('-'))));
  if(!PW&&!window._whTry&&typeof carregarPosWms==='function'){ window._whTry=true; carregarPosWms().then(()=>{ window._whRedraw&&window._whRedraw(); }).catch(()=>{}); }
  if(!rs.length&&!cadAll.length){ el.innerHTML='<p class="mu">Nada para mostrar com esses filtros.</p>'; return; }
  const wz=S.sp.wz||1, oldSc=[...el.querySelectorAll('.wh-sc')].map(d=>[(d.scrollLeft+d.clientWidth/2)/Math.max(1,d.scrollWidth),(d.scrollTop+d.clientHeight/2)/Math.max(1,d.scrollHeight)]);
