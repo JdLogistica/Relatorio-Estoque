@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261212-1056">
+<meta name="version" content="20261212-1101">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -9439,12 +9439,24 @@ window.bootG=async function(){
  };
 
  // ---------- dados ----------
+ // Cód. principal (ERP) e Cód. WMS vêm do cruzamento ERP × WMS pelo Cód. Danfe (LL…/LT…); o extrato do WMS só traz o Danfe e a referência
+ async function enriquecer(L){
+  const mp=new Map();
+  try{
+   if(typeof _dE!=='undefined'&&_dE){ if(typeof prepararEstoqueE==='function') await prepararEstoqueE(_dE); if(typeof carregarSaldoWms==='function') await carregarSaldoWms(); }
+   const K=(lj,c)=>lj+'|'+String(c||'').trim().toUpperCase();
+   const E=(typeof _dE!=='undefined'&&_dE&&_dE.sp)||[]; E.forEach(r=>{ const k=K(r.lj,r.r); if(r.c&&!mp.has(k)) mp.set(k,{c:String(r.c)}); });
+   const SW=window._SW; if(SW&&SW.map) SW.map.forEach((o,k)=>{ if(o&&o.cw){ const x=mp.get(k)||{}; x.cw=String(o.cw); mp.set(k,x); } });
+  }catch(e){ console.warn('[mov] códigos ERP/WMS',e); }
+  L.forEach(r=>{ const o=mp.get(r.loja+'|'+String(r.cod_produto||'').trim().toUpperCase())||{}; r._cp=o.c||r.referencia||''; r._cw=o.cw||''; r._s=(r._s||'')+' '+(r._cp+' '+r._cw).toLowerCase(); });
+ }
  async function carregar(force){
   if(M.ok&&!force) return; if(M.carregando) return; M.carregando=true;
   try{
    const COLS='loja,cod_produto,referencia,descricao,data,historico,documento,doc_tipo,posicao,etiqueta,usuario,lote,entrada,saida,saldo', out=[]; let de=0;
    for(;;){ const {data,error}=await _sb.from('wms_mov').select(COLS).order('data',{ascending:true}).order('id',{ascending:true}).range(de,de+999); if(error) throw error; out.push(...data); if(data.length<1000) break; de+=1000; }
-   out.forEach(r=>{ r.entrada=Number(r.entrada)||0; r.saida=Number(r.saida)||0; r.saldo=r.saldo==null?null:Number(r.saldo); r._rua=rua(r.posicao); r._op=opn(r); r._s=[r.cod_produto,r.referencia,r.descricao,r.posicao,r.documento,r.historico,r.usuario].join(' ').toLowerCase(); });
+   out.forEach(r=>{ r.entrada=Number(r.entrada)||0; r.saida=Number(r.saida)||0; r.saldo=r.saldo==null?null:Number(r.saldo); r._rua=rua(r.posicao); r._op=opn(r); r._s=[r.cod_produto,r.referencia,r._cp,r._cw,r.descricao,r.posicao,r.documento,r.historico,r.usuario].join(' ').toLowerCase(); });
+   await enriquecer(out);
    M.rows=out; M.ok=true; M.msg='';
   }catch(e){ console.warn('[mov]',e); M.msg='Não consegui carregar as movimentações: '+(e.message||e); }
   finally{ M.carregando=false; }
@@ -9497,15 +9509,15 @@ window.bootG=async function(){
   // tabela
   const so=M.so, cmp=(a,b)=>{ const x=a[so[0]],y=b[so[0]]; return (x>y?1:x<y?-1:0)*so[1]; }, T=[...L].sort(cmp), PP=100, np=Math.max(1,Math.ceil(T.length/PP)); if(M.pg>=np) M.pg=np-1;
   const col=(k,l,al)=>`<th><button type="button" data-mso="${k}" style="${al?'text-align:'+al:''}">${l}${so[0]===k?(so[1]>0?' ▲':' ▼'):''}</button></th>`;
-  $('m-tb').innerHTML=`<div class="pn"><h3>Detalhe das movimentações <span style="display:flex;gap:.4rem;align-items:center"><small class="mu" style="font-weight:400">${T.length.toLocaleString('pt-BR')} linhas</small><button type="button" class="bt" data-mcsv="1" style="padding:.2rem .6rem;font-size:.76rem">⬇ CSV</button></span></h3><div class="tw"><table class="pft"><thead><tr>${col('data','Data')}${col('loja','Filial')}${col('cod_produto','Produto')}${col('descricao','Descrição')}${col('_op','Operação')}${col('documento','Documento')}${col('posicao','Posição')}${col('usuario','Usuário')}${col('entrada','Entrada','right')}${col('saida','Saída','right')}${col('saldo','Saldo','right')}</tr></thead><tbody>`+
-   T.slice(M.pg*PP,(M.pg+1)*PP).map(r=>`<tr><td>${fd(r.data)}</td><td>${r.loja}</td><td><b>${esc(r.cod_produto)}</b><br><small class="mu">${esc(r.referencia||'')}</small></td><td>${esc(r.descricao||'')}</td><td>${esc(r._op)}</td><td>${esc(r.documento||'')}</td><td>${esc(r.posicao||'')}</td><td>${esc(r.usuario||'')}</td><td style="text-align:right;color:${r.entrada?'var(--ok)':'var(--mu)'}">${r.entrada?fq(r.entrada):'—'}</td><td style="text-align:right;color:${r.saida?'var(--bad)':'var(--mu)'}">${r.saida?fq(r.saida):'—'}</td><td style="text-align:right">${r.saldo==null?'':fq(r.saldo)}</td></tr>`).join('')+
+  $('m-tb').innerHTML=`<div class="pn"><h3>Detalhe das movimentações <span style="display:flex;gap:.4rem;align-items:center"><small class="mu" style="font-weight:400">${T.length.toLocaleString('pt-BR')} linhas</small><button type="button" class="bt" data-mcsv="1" style="padding:.2rem .6rem;font-size:.76rem">⬇ CSV</button></span></h3><div class="tw"><table class="pft"><thead><tr>${col('data','Data')}${col('loja','Filial')}${col('_cp','Cód. principal')}${col('_cw','Cód. WMS')}${col('cod_produto','Cód. Danfe')}${col('descricao','Descrição')}${col('_op','Operação')}${col('documento','Documento')}${col('posicao','Posição')}${col('usuario','Usuário')}${col('entrada','Entrada','right')}${col('saida','Saída','right')}${col('saldo','Saldo','right')}</tr></thead><tbody>`+
+   T.slice(M.pg*PP,(M.pg+1)*PP).map(r=>`<tr><td>${fd(r.data)}</td><td>${r.loja}</td><td>${r._cp?`<b>${esc(r._cp)}</b>`:'—'}</td><td>${r._cw?esc(r._cw):'—'}</td><td><b>${esc(r.cod_produto)}</b></td><td>${esc(r.descricao||'')}</td><td>${esc(r._op)}</td><td>${esc(r.documento||'')}</td><td>${esc(r.posicao||'')}</td><td>${esc(r.usuario||'')}</td><td style="text-align:right;color:${r.entrada?'var(--ok)':'var(--mu)'}">${r.entrada?fq(r.entrada):'—'}</td><td style="text-align:right;color:${r.saida?'var(--bad)':'var(--mu)'}">${r.saida?fq(r.saida):'—'}</td><td style="text-align:right">${r.saldo==null?'':fq(r.saldo)}</td></tr>`).join('')+
    `</tbody></table></div><div style="display:flex;gap:.5rem;align-items:center;justify-content:center;margin-top:.6rem"><button type="button" class="bt" data-mpg="-1"${M.pg<=0?' disabled':''}>‹ Anterior</button><span class="mu" style="font-size:.82rem">Página ${M.pg+1} de ${np}</span><button type="button" class="bt" data-mpg="1"${M.pg>=np-1?' disabled':''}>Próxima ›</button></div></div>`;
   const n=['loja','ini','fim','op','usr','rua','dir','q'].filter(k=>F[k]).length; const c=$('m-clr'); if(c){ c.hidden=!n; c.textContent='🗑️ Limpar filtros ('+n+')'; }
  }
  function csv(){
-  const L=filtradas().sort((a,b)=>a.data<b.data?-1:1), H=['Data','Filial','Produto','Referência','Descrição','Histórico','Documento','Tipo','Posição','Usuário','Entrada','Saída','Saldo'];
+  const L=filtradas().sort((a,b)=>a.data<b.data?-1:1), H=['Data','Filial','Cód. principal','Cód. WMS','Cód. Danfe','Referência (extrato)','Descrição','Histórico','Documento','Tipo','Posição','Usuário','Entrada','Saída','Saldo'];
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
-  const t='﻿'+H.join(';')+'\n'+L.map(r=>[fd(r.data),r.loja,r.cod_produto,r.referencia,r.descricao,r.historico,r.documento,r.doc_tipo,r.posicao,r.usuario,String(r.entrada).replace('.',','),String(r.saida).replace('.',','),r.saldo==null?'':String(r.saldo).replace('.',',')].map(q).join(';')).join('\n');
+  const t='﻿'+H.join(';')+'\n'+L.map(r=>[fd(r.data),r.loja,r._cp,r._cw,r.cod_produto,r.referencia,r.descricao,r.historico,r.documento,r.doc_tipo,r.posicao,r.usuario,String(r.entrada).replace('.',','),String(r.saida).replace('.',','),r.saldo==null?'':String(r.saldo).replace('.',',')].map(q).join(';')).join('\n');
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([t],{type:'text/csv;charset=utf-8'})); a.download='movimentacoes-wms.csv'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
  }
 
