@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261214-0922">
+<meta name="version" content="20261214-0947">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1058,6 +1058,38 @@ table th.r button,table th[style*="text-align:right"] button{justify-content:cen
         </div>
         <div id="imp-mov-status" class="imp-status" style="display:none"></div>
       </div>
+      <!-- Movimentações ERP (Excel: Movimento de produtos por período) -->
+      <div id="imp-moverp-upload-area">
+        <div style="margin-top:.9rem;margin-bottom:.35rem;display:flex;align-items:center;gap:.5rem;flex-wrap:wrap">
+          <span style="font-size:.8rem;color:var(--mu);font-weight:700;text-transform:uppercase;letter-spacing:.04em">Movimentações ERP</span>
+          <span style="font-size:.7rem;color:var(--mu);background:var(--s2);border:1px solid var(--bd);border-radius:4px;padding:.1rem .4rem">Excel "Movimento de produtos por período" · substitui as movimentações do mesmo período da filial</span>
+        </div>
+        <div class="imp-cards">
+          <label class="imp-card" id="lbl-moverp-lt">
+            <input type="file" id="imp-moverp-lt" accept=".xlsx,.xls,.xlsm" onchange="importarMovErp(this,'LT')">
+            <div class="imp-card-left">
+              <span class="imp-card-icon">🔄</span>
+              <div>
+                <strong>Movimentações ERP LT</strong>
+                <small id="nm-moverp-lt">Nenhum arquivo selecionado</small>
+              </div>
+            </div>
+            <span class="imp-card-btn">Importar</span>
+          </label>
+          <label class="imp-card" id="lbl-moverp-ll">
+            <input type="file" id="imp-moverp-ll" accept=".xlsx,.xls,.xlsm" onchange="importarMovErp(this,'LL')">
+            <div class="imp-card-left">
+              <span class="imp-card-icon">🔄</span>
+              <div>
+                <strong>Movimentações ERP LL</strong>
+                <small id="nm-moverp-ll">Nenhum arquivo selecionado</small>
+              </div>
+            </div>
+            <span class="imp-card-btn">Importar</span>
+          </label>
+        </div>
+        <div id="imp-moverp-status" class="imp-status" style="display:none"></div>
+      </div>
       <!-- Relatório Erica import card -->
       <div id="imp-erica-upload-area">
         <div style="margin-top:.9rem;margin-bottom:.35rem;display:flex;align-items:center;gap:.5rem">
@@ -1124,6 +1156,7 @@ table th.r button,table th[style*="text-align:right"] button{justify-content:cen
   <main class="wrap" id="m-app">
     <div class="g-bar">
       <button class="back-btn" style="margin:0" onclick="openSection('home')">← Voltar</button>
+      <span id="m-src" style="display:inline-flex;gap:.3rem;margin-left:.4rem"><button type="button" class="bt" data-msrc="wms">📦 WMS</button><button type="button" class="bt" data-msrc="erp">🧾 ERP</button></span>
       <button id="m-clr" class="bt" type="button" hidden>🗑️ Limpar filtros</button>
     </div>
     <section id="m-fl" aria-label="Filtros das movimentações" style="display:flex;flex-wrap:wrap;gap:.65rem;align-items:flex-end;margin:.6rem 0 1rem;padding:.6rem;background:var(--sf);border:1px solid var(--ln);border-left:3px solid var(--y);border-radius:var(--r)"></section>
@@ -2175,8 +2208,8 @@ async function checkEdit(){ if(_ACC.ok) return _ACC.nivel==='editar'||_ACC.nivel
 async function checkImport(){ if(_ACC.ok) return _ACC.nivel==='importar'; return checkAdmin(); }
 
 // ── Última atualização de cada importação (tabela import_log) ──
-const IMP_FONTES=[['pedidos','Pedidos',1],['itens','Itens dos pedidos',1],['estoque','Estoque ERP',1],['neg','Estoque negativo',1],['compras','Compras (pedidos de compra)',1],['ewms','Estoque WMS',1],['pwms','Posições WMS · Estoque Posição',1],['pwms_mapa','Posições WMS · Mapeamento',1],['pwms_cad','Posições WMS · Cadastro de posições',1],['mov','Movimentações WMS (PDF)',1],['prodwms','Produtividade WMS',0],['erica','Relatório ERICA',0]];
-const IMP_CARDS={'lbl-lt':['pedidos','LT'],'lbl-ll':['pedidos','LL'],'lbl-itens-lt':['itens','LT'],'lbl-itens-ll':['itens','LL'],'lbl-estoque-lt':['estoque','LT'],'lbl-estoque-ll':['estoque','LL'],'lbl-neg-lt':['neg','LT'],'lbl-neg-ll':['neg','LL'],'lbl-compras-lt':['compras','LT'],'lbl-compras-ll':['compras','LL'],'lbl-ewms-lt':['ewms','LT'],'lbl-ewms-ll':['ewms','LL'],'lbl-erica':['erica',''],'lbl-prodwms-pasta':['prodwms',''],'lbl-prodwms-arqs':['prodwms',''],'lbl-pwms':['pwms','*'],'lbl-pwms-arq':['pwms','*'],'lbl-mov-lt':['mov','LT'],'lbl-mov-ll':['mov','LL']};
+const IMP_FONTES=[['pedidos','Pedidos',1],['itens','Itens dos pedidos',1],['estoque','Estoque ERP',1],['neg','Estoque negativo',1],['compras','Compras (pedidos de compra)',1],['ewms','Estoque WMS',1],['pwms','Posições WMS · Estoque Posição',1],['pwms_mapa','Posições WMS · Mapeamento',1],['pwms_cad','Posições WMS · Cadastro de posições',1],['mov','Movimentações WMS (PDF)',1],['moverp','Movimentações ERP (Excel)',1],['prodwms','Produtividade WMS',0],['erica','Relatório ERICA',0]];
+const IMP_CARDS={'lbl-lt':['pedidos','LT'],'lbl-ll':['pedidos','LL'],'lbl-itens-lt':['itens','LT'],'lbl-itens-ll':['itens','LL'],'lbl-estoque-lt':['estoque','LT'],'lbl-estoque-ll':['estoque','LL'],'lbl-neg-lt':['neg','LT'],'lbl-neg-ll':['neg','LL'],'lbl-compras-lt':['compras','LT'],'lbl-compras-ll':['compras','LL'],'lbl-ewms-lt':['ewms','LT'],'lbl-ewms-ll':['ewms','LL'],'lbl-erica':['erica',''],'lbl-prodwms-pasta':['prodwms',''],'lbl-prodwms-arqs':['prodwms',''],'lbl-pwms':['pwms','*'],'lbl-pwms-arq':['pwms','*'],'lbl-mov-lt':['mov','LT'],'lbl-mov-ll':['mov','LL'],'lbl-moverp-lt':['moverp','LT'],'lbl-moverp-ll':['moverp','LL']};
 function _impFmt(t){ if(!t) return ''; const d=new Date(t); if(isNaN(d)) return ''; return d.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}).replace(',',''); }
 function _impAgo(t){ const m=Math.round((Date.now()-new Date(t))/60000); if(!(m>=0)) return ''; if(m<2) return 'agora'; if(m<60) return 'há '+m+' min'; const h=Math.round(m/60); if(h<48) return 'há '+h+' h'; return 'há '+Math.round(h/24)+' dias'; }
 function _impGet(fonte,loja){ const L=window._IMPLOG||[]; if(loja==='*'){ const a=L.filter(r=>r.fonte===fonte||r.fonte==='pwms_mapa'||r.fonte==='pwms_cad'); return a.sort((x,y)=>String(y.importado_em).localeCompare(String(x.importado_em)))[0]||null; } return L.find(r=>r.fonte===fonte&&(r.loja||'')===(loja||''))||null; }
@@ -2199,7 +2232,7 @@ async function atualizarCarimbosImport(){
 async function limparImport(id,btn){
   const [fonte,loja]=IMP_CARDS[id]||[]; if(!fonte) return;
   if(!(await checkImport())){ alert('Seu nível de acesso não permite limpar importações.'); return; }
-  const nomes={pedidos:'Pedidos',itens:'Itens dos pedidos',estoque:'Estoque ERP',neg:'Estoque negativo',compras:'Compras',ewms:'Estoque WMS',pwms:'Posições WMS',prodwms:'Produtividade WMS',mov:'Movimentações WMS'};
+  const nomes={pedidos:'Pedidos',itens:'Itens dos pedidos',estoque:'Estoque ERP',neg:'Estoque negativo',compras:'Compras',ewms:'Estoque WMS',pwms:'Posições WMS',prodwms:'Produtividade WMS',mov:'Movimentações WMS',moverp:'Movimentações ERP'};
   let lojas=[loja];
   if(loja==='*') lojas=[...new Set((window._IMPLOG||[]).filter(r=>/^pwms/.test(r.fonte)&&r.loja).map(r=>r.loja))];
   const alvo=loja==='*'?(lojas.join(' e ')||'—'):(loja||'');
@@ -2273,7 +2306,7 @@ async function renderImportArea(){
     area.innerHTML = `<p class="imp-no-admin">🔒 Seu nível de acesso não permite importar planilhas.</p>`;
   }
   // Mostra/oculta cards de estoque, itens e erica conforme admin
-  ['imp-itens-upload-area','imp-estoque-upload-area','imp-neg-upload-area','imp-compras-upload-area','imp-mov-upload-area','imp-erica-upload-area'].forEach(id=>{
+  ['imp-itens-upload-area','imp-estoque-upload-area','imp-neg-upload-area','imp-compras-upload-area','imp-mov-upload-area','imp-moverp-upload-area','imp-erica-upload-area'].forEach(id=>{
     const el=document.getElementById(id); if(el) el.style.display=admin?'':'none';
   });
   atualizarCarimbosImport();
@@ -9424,10 +9457,11 @@ window.bootG=async function(){
 // ═════════ Movimentações do WMS (extrato do produto – analítico, importado do PDF) ═════════
 (function(){
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const M={rows:[],ok:false,carregando:false,F:{loja:'',ini:'',fim:'',op:'',usr:'',rua:'',dir:'',q:''},pg:0,so:['data',-1],msg:''};
+ const M={src:'wms',C:{},rows:[],ok:false,carregando:false,F:{loja:'',ini:'',fim:'',op:'',usr:'',rua:'',dir:'',q:''},pg:0,so:['data',-1],msg:''};
  const fq=n=>Number(n||0).toLocaleString('pt-BR',{maximumFractionDigits:2});
  const fd=d=>d?String(d).split('-').reverse().join('/'):'';
- const rua=p=>{ const m=String(p||'').match(/^(\d+)[.\-]/); return m?m[1]:(p?'?':'—'); };
+ const rua=p=>{ const m=String(p||'').match(/^([A-Za-z]*\d+)[.\-]/); return m?m[1]:(p?'?':'—'); };
+ const nz=c=>{ const t=String(c??'').trim().toUpperCase(); return /^0+\d{9,}$/.test(t)?t.replace(/^0+/,''):t; };
  const opn=r=>r.doc_tipo||r.historico||'—';
  const $=id=>document.getElementById(id);
 
@@ -9510,8 +9544,58 @@ window.bootG=async function(){
    if(lbl) lbl.className='imp-card done';
    if(typeof registrarImport==='function') registrarImport('mov',loja,file.name,N);
    msg('✅ '+N.toLocaleString('pt-BR')+' movimentações da '+loja+' importadas ('+fd(ini)+' a '+fd(fim)+')'+(r.ign.length?' · '+r.ign.length+' linha(s) ignoradas':'')+'. Abra Movimentações.','ok');
-   M.ok=false; if(document.getElementById('sect-m').classList.contains('active')){ await carregar(true); desenha(); }
+   delete M.C.wms; if(M.src==='wms'){ M.ok=false; if(document.getElementById('sect-m').classList.contains('active')){ await carregar(true); desenha(); } }
   }catch(e){ console.warn('[mov import]',e); if(lbl) lbl.className='imp-card err'; msg('❌ '+(e.message||e),'err'); input.value=''; }
+ };
+
+
+ // ---------- importação do Excel do ERP ("Movimento de produtos por período") ----------
+ const _dtIso=v=>{ if(v==null||v==='') return null; if(typeof v==='number'){ const d=new Date(Math.round((v-25569)*86400000)); return isNaN(d)?null:d.toISOString().slice(0,10); }
+   const t=String(v).trim(), m=t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if(m) return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'); const i=t.match(/^(\d{4})-(\d{2})-(\d{2})/); return i?i[0]:null; };
+ const _nm=v=>{ if(v==null||v==='') return 0; if(typeof v==='number') return v; const t=String(v).trim().replace(/\s/g,''), n=Number(/,\d{1,4}$/.test(t)?t.replace(/\./g,'').replace(',','.'):t.replace(/,/g,'')); return isNaN(n)?0:n; };
+ const _tx=v=>String(v??'').replace(/\s+/g,' ').trim();
+ window.importarMovErp=async function(input,loja){
+  const file=input.files[0]; if(!file) return;
+  const st=$('imp-moverp-status'), lbl=$('lbl-moverp-'+loja.toLowerCase()), nm=$('nm-moverp-'+loja.toLowerCase());
+  const msg=(t,c)=>{ if(st){ st.style.display=''; st.className='imp-status'+(c?' '+c:''); st.textContent=t; } };
+  const esp=()=>new Promise(r=>setTimeout(r,20));
+  if(lbl) lbl.className='imp-card loading'; if(nm) nm.textContent=file.name;
+  try{
+   if(!(await checkImport())) throw new Error('Seu nível de acesso não permite importar.');
+   msg('📖 Lendo '+file.name+'…'); await esp();
+   if(typeof loadXLSX==='function') await loadXLSX();
+   const wb=XLSX.read(await file.arrayBuffer(),{type:'array'}), ws=wb.Sheets[wb.SheetNames[0]];
+   const raw=XLSX.utils.sheet_to_json(ws,{header:1,defval:null,raw:true});
+   const nrm=x=>String(x??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+   let hi=-1; for(let i=0;i<Math.min(40,raw.length);i++){ const h=(raw[i]||[]).map(nrm); if(h.includes('data')&&h.includes('docto')&&h.includes('produtodanota')){ hi=i; break; } }
+   if(hi<0) throw new Error('Não encontrei o cabeçalho do relatório (procuro as colunas Data, Docto, Produto da nota, Principal…). Esse arquivo é o "Movimento de produtos por período" do ERP?');
+   const H=raw[hi].map(nrm), ix=n=>H.indexOf(nrm(n));
+   const C={data:ix('Data'),doc:ix('Docto'),cli:ix('Cliente/Fornecedor'),dan:ix('Produto da nota'),pri:ix('Principal'),des:ix('Descrição'),ent:ix('Entrada'),sai:ix('Saída'),sal:ix('Saldo'),mar:ix('Marca'),vu:ix('Valor Unit.'),tip:ix('Tipo de Movimento'),cf:ix('CFOP'),loc:ix('Locação'),fam:ix('Família'),gru:ix('Grupo'),obs:ix('Observação do Movimento')};
+   const falta=['data','dan','pri','ent','sai','tip'].filter(k=>C[k]<0); if(falta.length) throw new Error('Faltam colunas no arquivo: '+falta.join(', '));
+   // filial do próprio relatório (cabeçalho do arquivo) x cartão usado
+   const cab=raw.slice(0,hi).map(r=>String((r||[])[0]||'')).join(' ').toUpperCase(), lj=/\bLL TRATORES\b/.test(cab)?'LL':/LOJ[AÃ]O DOS TRATORES/.test(cab)?'LT':'';
+   if(lj&&lj!==loja) throw new Error('Este arquivo é da filial '+lj+' ("'+_tx(raw[0][0])+'") e você usou o cartão da '+loja+'.');
+   const pm=cab.match(/DE (\d{2}\/\d{2}\/\d{4}) A (\d{2}\/\d{2}\/\d{4})/), pIni=pm?_dtIso(pm[1]):null, pFim=pm?_dtIso(pm[2]):null;
+   const R=[]; for(let i=hi+1;i<raw.length;i++){ const r=raw[i]; if(!r) continue; const d=_dtIso(r[C.data]); if(!d) continue; const dan=_tx(r[C.dan]), pri=_tx(r[C.pri]); if(!dan&&!pri) continue;
+    const ob=_tx(C.obs>=0?r[C.obs]:''), mu=ob.match(/por:\s*(?:\d+\s*-\s*)?(.+)$/i), tipo=_tx(r[C.tip]);
+    R.push({cod_produto:nz(dan)||nz(pri),referencia:nz(pri),descricao:_tx(r[C.des]),data:d,historico:tipo,documento:_tx(r[C.doc]),doc_tipo:tipo,posicao:_tx(C.loc>=0?r[C.loc]:''),usuario:mu?mu[1].trim():'',entrada:_nm(r[C.ent]),saida:_nm(r[C.sai]),saldo:C.sal>=0&&r[C.sal]!=null&&r[C.sal]!==''?_nm(r[C.sal]):null,
+     cliente:_tx(C.cli>=0?r[C.cli]:''),marca:_tx(C.mar>=0?r[C.mar]:''),valor_unit:C.vu>=0&&r[C.vu]!=null?_nm(r[C.vu]):null,cfop:_tx(C.cf>=0?r[C.cf]:''),familia:_tx(C.fam>=0?r[C.fam]:''),grupo:_tx(C.gru>=0?r[C.gru]:'')}); }
+   if(!R.length) throw new Error('Não encontrei movimentações nesse arquivo.');
+   const ds=R.map(x=>x.data).sort(), ini=pIni&&pIni<ds[0]?pIni:ds[0], fim=pFim&&pFim>ds[ds.length-1]?pFim:ds[ds.length-1];
+   msg('🧹 Substituindo as movimentações ERP da '+loja+' de '+fd(ini)+' a '+fd(fim)+'…'); await esp();
+   const {error:de}=await _sb.from('erp_mov').delete().eq('loja',loja).gte('data',ini).lte('data',fim);
+   if(de) throw new Error(de.code==='42501'?'Seu nível de acesso não permite importar.':'Supabase: '+de.message);
+   const N=R.length, B=1000; let ok=0;
+   for(let i=0;i<N;i+=B){
+    const L=R.slice(i,i+B).map(x=>({...x,loja,periodo_ini:ini,periodo_fim:fim,arquivo:file.name}));
+    const {error}=await _sb.from('erp_mov').insert(L); if(error) throw new Error('Supabase: '+error.message);
+    ok+=L.length; msg('📤 Enviando '+ok.toLocaleString('pt-BR')+' de '+N.toLocaleString('pt-BR')+' movimentações ('+loja+')…');
+   }
+   if(lbl) lbl.className='imp-card done';
+   if(typeof registrarImport==='function') registrarImport('moverp',loja,file.name,N);
+   msg('✅ '+N.toLocaleString('pt-BR')+' movimentações do ERP ('+loja+', '+fd(ini)+' a '+fd(fim)+') importadas. Abra Movimentações › ERP.','ok');
+   delete M.C.erp; if(M.src==='erp'){ M.ok=false; if(document.getElementById('sect-m').classList.contains('active')){ await carregar(true); desenha(); } }
+  }catch(e){ console.warn('[mov erp import]',e); if(lbl) lbl.className='imp-card err'; msg('❌ '+(e.message||e),'err'); input.value=''; }
  };
 
  // ---------- dados ----------
@@ -9520,17 +9604,17 @@ window.bootG=async function(){
   const mp=new Map();
   try{
    if(typeof _dE!=='undefined'&&_dE){ if(typeof prepararEstoqueE==='function') await prepararEstoqueE(_dE); if(typeof carregarSaldoWms==='function') await carregarSaldoWms(); }
-   const K=(lj,c)=>lj+'|'+String(c||'').trim().toUpperCase();
+   const K=(lj,c)=>lj+'|'+nz(c);
    const E=(typeof _dE!=='undefined'&&_dE&&_dE.sp)||[]; E.forEach(r=>{ const k=K(r.lj,r.r); if(r.c&&!mp.has(k)) mp.set(k,{c:String(r.c)}); });
    const SW=window._SW; if(SW&&SW.map) SW.map.forEach((o,k)=>{ if(o&&o.cw){ const x=mp.get(k)||{}; x.cw=String(o.cw); mp.set(k,x); } });
   }catch(e){ console.warn('[mov] códigos ERP/WMS',e); }
-  L.forEach(r=>{ const o=mp.get(r.loja+'|'+String(r.cod_produto||'').trim().toUpperCase())||{}; r._cp=o.c||r.referencia||''; r._cw=o.cw||''; r._s=(r._s||'')+' '+(r._cp+' '+r._cw).toLowerCase(); });
+  L.forEach(r=>{ const o=mp.get(r.loja+'|'+nz(r.cod_produto))||{}; r._cp=o.c||r.referencia||''; r._cw=o.cw||''; r._s=(r._s||'')+' '+(r._cp+' '+r._cw+' '+(r.cliente||'')+' '+(r.marca||'')).toLowerCase(); });
  }
  async function carregar(force){
   if(M.ok&&!force) return; if(M.carregando) return; M.carregando=true;
   try{
-   const COLS='loja,cod_produto,referencia,descricao,data,historico,documento,doc_tipo,posicao,etiqueta,usuario,lote,entrada,saida,saldo', out=[]; let de=0;
-   for(;;){ const {data,error}=await _sb.from('wms_mov').select(COLS).order('data',{ascending:true}).order('id',{ascending:true}).range(de,de+999); if(error) throw error; out.push(...data); if(data.length<1000) break; de+=1000; }
+   const erp=M.src==='erp', TAB=erp?'erp_mov':'wms_mov', COLS='loja,cod_produto,referencia,descricao,data,historico,documento,doc_tipo,posicao,etiqueta,usuario,lote,entrada,saida,saldo'+(erp?',cliente,marca,valor_unit,cfop,familia,grupo':''), out=[]; let de=0;
+   for(;;){ const {data,error}=await _sb.from(TAB).select(COLS).order('data',{ascending:true}).order('id',{ascending:true}).range(de,de+999); if(error) throw error; out.push(...data); if(data.length<1000) break; de+=1000; }
    out.forEach(r=>{ r.entrada=Number(r.entrada)||0; r.saida=Number(r.saida)||0; r.saldo=r.saldo==null?null:Number(r.saldo); r._rua=rua(r.posicao); r._op=opn(r); r._s=[r.cod_produto,r.referencia,r._cp,r._cw,r.descricao,r.posicao,r.documento,r.historico,r.usuario].join(' ').toLowerCase(); });
    await enriquecer(out);
    M.rows=out; M.ok=true; M.msg='';
@@ -9559,9 +9643,11 @@ window.bootG=async function(){
  function opts(L,key,sel,todos){ const v=[...new Set(L.map(key).filter(x=>x&&x!=='—'))].sort((a,b)=>String(a).localeCompare(String(b),'pt-BR',{numeric:true})); return `<option value="">${todos}</option>`+v.map(x=>`<option value="${esc(x)}"${x===sel?' selected':''}>${esc(x)}</option>`).join(''); }
  function desenha(){
   const app=$('m-app'); if(!app) return;
+  document.querySelectorAll('#m-src [data-msrc]').forEach(b=>{ const on=b.dataset.msrc===M.src; b.style.background=on?'var(--y)':''; b.style.color=on?'#111':''; b.style.fontWeight=on?'700':''; });
+  const sb=document.querySelector('#hd-ttl .hd-home-sub'); if(sb&&document.getElementById('sect-m').classList.contains('active')) sb.textContent=M.src==='erp'?'ERP · movimento de produtos por período':'WMS · extrato do produto';
   const F=M.F, L=filtradas();
   if(M.msg){ $('m-kp').innerHTML=''; $('m-ch').innerHTML=`<p class="nt">${esc(M.msg)}</p>`; $('m-tb').innerHTML=''; return; }
-  if(!M.rows.length){ $('m-fl').innerHTML=''; $('m-fl').style.display='none'; $('m-kp').innerHTML=''; $('m-ch').innerHTML=`<p class="nt">${M.carregando?'⏳ Carregando…':'Ainda não há movimentações importadas. Importe o PDF em "Movimentações WMS", na lista de importações da tela inicial.'}</p>`; $('m-tb').innerHTML=''; return; }
+  if(!M.rows.length){ $('m-fl').innerHTML=''; $('m-fl').style.display='none'; $('m-kp').innerHTML=''; $('m-ch').innerHTML=`<p class="nt">${M.carregando?'⏳ Carregando…':(M.src==='erp'?'Ainda não há movimentações do ERP importadas. Importe o Excel em "Movimentações ERP", na lista de importações da tela inicial.':'Ainda não há movimentações do WMS importadas. Importe o PDF em "Movimentações WMS", na lista de importações da tela inicial.')}</p>`; $('m-tb').innerHTML=''; return; }
   const base=M.rows; $('m-fl').style.display='flex';
   $('m-fl').innerHTML=
    `<label class="fl">Filial<select class="gsel" data-mf="loja"><option value="">Todas</option>${['LT','LL'].filter(l=>base.some(r=>r.loja===l)).map(l=>`<option value="${l}"${F.loja===l?' selected':''}>${l}</option>`).join('')}</select></label>`+
@@ -9585,19 +9671,25 @@ window.bootG=async function(){
   // tabela
   const so=M.so, cmp=(a,b)=>{ const x=a[so[0]],y=b[so[0]]; return (x>y?1:x<y?-1:0)*so[1]; }, T=[...L].sort(cmp), PP=100, np=Math.max(1,Math.ceil(T.length/PP)); if(M.pg>=np) M.pg=np-1;
   const col=(k,l,al)=>`<th><button type="button" data-mso="${k}" style="${al?'text-align:'+al:''}">${l}${so[0]===k?(so[1]>0?' ▲':' ▼'):''}</button></th>`;
-  $('m-tb').innerHTML=`<div class="pn"><h3>Detalhe das movimentações <span style="display:flex;gap:.4rem;align-items:center"><small class="mu" style="font-weight:400">${T.length.toLocaleString('pt-BR')} linhas</small><button type="button" class="bt" data-mcsv="1" style="padding:.2rem .6rem;font-size:.76rem">⬇ CSV</button></span></h3><div class="tw"><table class="pft"><thead><tr>${col('data','Data')}${col('loja','Filial')}${col('_cp','Cód. principal')}${col('_cw','Cód. WMS')}${col('cod_produto','Cód. Danfe')}${col('descricao','Descrição')}${col('_op','Operação')}${col('documento','Documento')}${col('posicao','Posição')}${col('usuario','Usuário')}${col('entrada','Entrada','right')}${col('saida','Saída','right')}${col('saldo','Saldo','right')}</tr></thead><tbody>`+
-   T.slice(M.pg*PP,(M.pg+1)*PP).map(r=>`<tr><td>${fd(r.data)}</td><td>${r.loja}</td><td>${r._cp?`<b>${esc(r._cp)}</b>`:'—'}</td><td>${r._cw?esc(r._cw):'—'}</td><td><b>${esc(r.cod_produto)}</b></td><td>${esc(r.descricao||'')}</td><td>${esc(r._op)}</td><td>${esc(r.documento||'')}</td><td>${esc(r.posicao||'')}</td><td>${esc(r.usuario||'')}</td><td style="text-align:right;color:${r.entrada?'var(--ok)':'var(--mu)'}">${r.entrada?fq(r.entrada):'—'}</td><td style="text-align:right;color:${r.saida?'var(--bad)':'var(--mu)'}">${r.saida?fq(r.saida):'—'}</td><td style="text-align:right">${r.saldo==null?'':fq(r.saldo)}</td></tr>`).join('')+
+  $('m-tb').innerHTML=`<div class="pn"><h3>Detalhe das movimentações <span style="display:flex;gap:.4rem;align-items:center"><small class="mu" style="font-weight:400">${T.length.toLocaleString('pt-BR')} linhas</small><button type="button" class="bt" data-mcsv="1" style="padding:.2rem .6rem;font-size:.76rem">⬇ CSV</button></span></h3><div class="tw"><table class="pft"><thead><tr>${col('data','Data')}${col('loja','Filial')}${col('_cp','Cód. principal')}${col('_cw','Cód. WMS')}${col('cod_produto','Cód. Danfe')}${col('descricao','Descrição')}${M.src==='erp'?col('cliente','Cliente/Fornecedor')+col('marca','Marca'):''}${col('_op','Operação')}${col('documento','Documento')}${col('posicao','Posição')}${col('usuario','Usuário')}${col('entrada','Entrada','right')}${col('saida','Saída','right')}${col('saldo','Saldo','right')}</tr></thead><tbody>`+
+   T.slice(M.pg*PP,(M.pg+1)*PP).map(r=>`<tr><td>${fd(r.data)}</td><td>${r.loja}</td><td>${r._cp?`<b>${esc(r._cp)}</b>`:'—'}</td><td>${r._cw?esc(r._cw):'—'}</td><td><b>${esc(r.cod_produto)}</b></td><td>${esc(r.descricao||'')}</td>${M.src==='erp'?`<td>${esc(r.cliente||'')}</td><td>${esc(r.marca||'')}</td>`:''}<td>${esc(r._op)}</td><td>${esc(r.documento||'')}</td><td>${esc(r.posicao||'')}</td><td>${esc(r.usuario||'')}</td><td style="text-align:right;color:${r.entrada?'var(--ok)':'var(--mu)'}">${r.entrada?fq(r.entrada):'—'}</td><td style="text-align:right;color:${r.saida?'var(--bad)':'var(--mu)'}">${r.saida?fq(r.saida):'—'}</td><td style="text-align:right">${r.saldo==null?'':fq(r.saldo)}</td></tr>`).join('')+
    `</tbody></table></div><div style="display:flex;gap:.5rem;align-items:center;justify-content:center;margin-top:.6rem"><button type="button" class="bt" data-mpg="-1"${M.pg<=0?' disabled':''}>‹ Anterior</button><span class="mu" style="font-size:.82rem">Página ${M.pg+1} de ${np}</span><button type="button" class="bt" data-mpg="1"${M.pg>=np-1?' disabled':''}>Próxima ›</button></div></div>`;
   const n=['loja','ini','fim','op','usr','rua','dir','q'].filter(k=>F[k]).length; const c=$('m-clr'); if(c){ c.hidden=!n; c.textContent='🗑️ Limpar filtros ('+n+')'; }
  }
  function csv(){
-  const L=filtradas().sort((a,b)=>a.data<b.data?-1:1), H=['Data','Filial','Cód. principal','Cód. WMS','Cód. Danfe','Referência (extrato)','Descrição','Histórico','Documento','Tipo','Posição','Usuário','Entrada','Saída','Saldo'];
+  const L=filtradas().sort((a,b)=>a.data<b.data?-1:1), E=M.src==='erp', H=['Data','Filial','Cód. principal','Cód. WMS','Cód. Danfe',E?'Principal (ERP)':'Referência (extrato)','Descrição',...(E?['Cliente/Fornecedor','Marca','Valor unit.','CFOP','Família','Grupo']:[]),'Histórico','Documento','Tipo','Posição','Usuário','Entrada','Saída','Saldo'];
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
-  const t='﻿'+H.join(';')+'\n'+L.map(r=>[fd(r.data),r.loja,r._cp,r._cw,r.cod_produto,r.referencia,r.descricao,r.historico,r.documento,r.doc_tipo,r.posicao,r.usuario,String(r.entrada).replace('.',','),String(r.saida).replace('.',','),r.saldo==null?'':String(r.saldo).replace('.',',')].map(q).join(';')).join('\n');
-  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([t],{type:'text/csv;charset=utf-8'})); a.download='movimentacoes-wms.csv'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  const t='﻿'+H.join(';')+'\n'+L.map(r=>[fd(r.data),r.loja,r._cp,r._cw,r.cod_produto,r.referencia,r.descricao,...(E?[r.cliente,r.marca,r.valor_unit==null?'':String(r.valor_unit).replace('.',','),r.cfop,r.familia,r.grupo]:[]),r.historico,r.documento,r.doc_tipo,r.posicao,r.usuario,String(r.entrada).replace('.',','),String(r.saida).replace('.',','),r.saldo==null?'':String(r.saldo).replace('.',',')].map(q).join(';')).join('\n');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([t],{type:'text/csv;charset=utf-8'})); a.download=M.src==='erp'?'movimentacoes-erp.csv':'movimentacoes-wms.csv'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
  }
 
  // ---------- eventos ----------
+ async function trocarFonte(src){
+  if(src===M.src||M.carregando) return;
+  M.C[M.src]=M.ok?M.rows:null; M.src=src; M.F={loja:'',ini:'',fim:'',op:'',usr:'',rua:'',dir:'',q:''}; M.pg=0; M.so=['data',-1]; M.msg='';
+  const c=M.C[src]; if(c){ M.rows=c; M.ok=true; desenha(); return; }
+  M.rows=[]; M.ok=false; desenha(); await carregar(true); desenha();
+ }
  let _ligou=false;
  function liga(){
   if(_ligou) return; _ligou=true;
@@ -9608,6 +9700,7 @@ window.bootG=async function(){
    const b=e.target.closest('[data-mvf]'); if(b){ const k=b.dataset.mvf, v=b.dataset.v; M.F[k]=M.F[k]===v?'':v; M.pg=0; desenha(); return; }
    const so=e.target.closest('[data-mso]'); if(so){ const k=so.dataset.mso; M.so=M.so[0]===k?[k,-M.so[1]]:[k,(k==='data'||k==='entrada'||k==='saida')?-1:1]; desenha(); return; }
    const pg=e.target.closest('[data-mpg]'); if(pg){ M.pg+=+pg.dataset.mpg; desenha(); return; }
+   const sr=e.target.closest('[data-msrc]'); if(sr){ trocarFonte(sr.dataset.msrc); return; }
    if(e.target.closest('[data-mcsv]')){ csv(); return; }
    if(e.target.closest('#m-clr')){ M.F={loja:'',ini:'',fim:'',op:'',usr:'',rua:'',dir:'',q:''}; M.pg=0; desenha(); return; }
   });
