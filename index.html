@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261214-0919">
+<meta name="version" content="20261214-0922">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -23,16 +23,24 @@ window._valHide = true; // valores em R$ ocultos por padrão — só aparecem ao
 // Sessão: vale só enquanto o navegador estiver aberto (sobrevive ao F5, cai ao fechar/desligar o PC)
 try{ localStorage.removeItem('lt-painel-auth'); }catch(e){}
 // ── Cópia local dos dados (IndexedDB): só baixa de novo uma tabela quando a importação dela mudou (import_log) ──
-// Vale só com usuário logado (a chave inclui o id do usuário); "Sair" apaga tudo; qualquer escrita na tabela apaga a cópia dela.
+// Tudo no disco fica CRIPTOGRAFADO (AES-GCM) com uma chave derivada da senha do login (PBKDF2); a senha não é guardada e a chave só existe
+// na sessão do navegador (some ao fechar). Sem fazer login, a cópia é só texto cifrado. "Sair" apaga tudo; qualquer escrita na tabela apaga a cópia dela.
 const _CACHE_TAB={pedidos_atuais:['pedidos'],itens_atuais:['itens'],estoque:['estoque'],estoque_negativo:['neg'],compras:['compras'],estoque_wms:['ewms'],wms_pos_estoque:['pwms'],wms_pos_cad:['pwms_cad'],wms_pos_mapa:['pwms_mapa'],wms_tempos:['prodwms'],wms_mov:['mov'],erp_mov:['moverp'],relatorio_erica:['erica']};
 const _CACHE_MIN=30000; // só guarda respostas grandes (as pequenas são rápidas)
 const _fetchBase=window.fetch.bind(window);
 const _IDBC={db:null,
-  abrir(){ return this.db||(this.db=new Promise((ok,no)=>{ try{ const rq=indexedDB.open('lt-painel-cache',1); rq.onupgradeneeded=()=>{ const st=rq.result.createObjectStore('c',{keyPath:'k'}); st.createIndex('tb','tb'); }; rq.onsuccess=()=>ok(rq.result); rq.onerror=()=>no(rq.error); }catch(e){ no(e); } })); },
+  abrir(){ return this.db||(this.db=new Promise((ok,no)=>{ try{ try{ indexedDB.deleteDatabase('lt-painel-cache'); }catch(e){} const rq=indexedDB.open('lt-painel-cache2',1); rq.onupgradeneeded=()=>{ const st=rq.result.createObjectStore('c',{keyPath:'k'}); st.createIndex('tb','tb'); }; rq.onsuccess=()=>ok(rq.result); rq.onerror=()=>no(rq.error); }catch(e){ no(e); } })); },
   async get(k){ const db=await this.abrir(); return new Promise((ok,no)=>{ const r=db.transaction('c').objectStore('c').get(k); r.onsuccess=()=>ok(r.result||null); r.onerror=()=>no(r.error); }); },
   async put(o){ const db=await this.abrir(); return new Promise((ok,no)=>{ const t=db.transaction('c','readwrite'); t.objectStore('c').put(o); t.oncomplete=()=>ok(); t.onerror=()=>no(t.error); t.onabort=()=>no(t.error); }); },
   async purge(tb){ const db=await this.abrir(); return new Promise((ok)=>{ const t=db.transaction('c','readwrite'), st=t.objectStore('c'); if(tb){ const r=st.index('tb').openKeyCursor(IDBKeyRange.only(tb)); r.onsuccess=()=>{ const c=r.result; if(c){ st.delete(c.primaryKey); c.continue(); } }; } else st.clear(); t.oncomplete=()=>ok(); t.onerror=()=>ok(); t.onabort=()=>ok(); }); }
 };
+let _cKey=null;
+async function _cacheImpChave(b64){ return crypto.subtle.importKey('raw',Uint8Array.from(atob(b64),c=>c.charCodeAt(0)),'AES-GCM',false,['encrypt','decrypt']); }
+async function _cacheChave(){ if(_cKey) return _cKey; try{ const b=sessionStorage.getItem('lt-ck'); if(b) _cKey=await _cacheImpChave(b); }catch(e){} return _cKey; }
+window._cacheDefinirChave=async(pw,email)=>{ try{ const enc=new TextEncoder(), km=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveBits']);
+  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:enc.encode('lt-cache-v2|'+String(email).toLowerCase()),iterations:150000},km,256);
+  const b64=btoa(String.fromCharCode(...new Uint8Array(bits))); sessionStorage.setItem('lt-ck',b64); _cKey=await _cacheImpChave(b64); }catch(e){ _cKey=null; console.warn('[cache] sem criptografia disponível',e); } };
+async function _cacheHash(t){ const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)); return [...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
 let _cVer=null,_cVerT=0,_cVerP=null;
 async function _cacheVersoes(h){
   if(_cVer&&Date.now()-_cVerT<30000) return _cVer; if(_cVerP) return _cVerP;
@@ -43,7 +51,7 @@ async function _cacheVersoes(h){
   return _cVerP;
 }
 function _cacheSub(h){ try{ const t=(h.get('Authorization')||'').replace(/^Bearer\s+/i,''); if(t===SUPA_ANON_KEY) return ''; const p=JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))); return p.sub||''; }catch(e){ return ''; } }
-window._cacheLimpar=async()=>{ _cVer=null; _cVerT=0; try{ await _IDBC.purge(); }catch(e){} };
+window._cacheLimpar=async()=>{ _cVer=null; _cVerT=0; _cKey=null; try{ sessionStorage.removeItem('lt-ck'); }catch(e){} try{ await _IDBC.purge(); }catch(e){} };
 window._cacheRever=()=>{ _cVerT=0; };
 async function _fetchCache(input,init){
   let url='',metodo='GET',h=null;
@@ -58,11 +66,13 @@ async function _fetchCache(input,init){
   const sub=_cacheSub(h); if(!sub) return _fetchBase(input,init);
   let ver=null; try{ const m=await _cacheVersoes(h); if(m) ver=fontes.map(f=>m[f]||'-').join('|'); }catch(e){}
   if(!ver) return _fetchBase(input,init);
-  const k=sub+'|'+url.slice(SUPA_URL.length)+'|'+(h.get('Accept')||'')+'|'+(h.get('Prefer')||'');
+  const key=await _cacheChave(); if(!key||!(window.crypto&&crypto.subtle)) return _fetchBase(input,init); // sem chave (login antigo) = sem cópia local
+  let k=''; try{ k=await _cacheHash(sub+'|'+url.slice(SUPA_URL.length)+'|'+(h.get('Accept')||'')+'|'+(h.get('Prefer')||'')); }catch(e){ return _fetchBase(input,init); }
   try{ const c=await _IDBC.get(k);
-    if(c&&c.v===ver){ const hd={'Content-Type':c.ct||'application/json'}; if(c.cr) hd['Content-Range']=c.cr; return new Response(c.body,{status:200,headers:hd}); } }catch(e){}
+    if(c&&c.v===ver&&c.iv&&c.ct){ try{ const txt=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:c.iv},key,c.ct)); const hd={'Content-Type':c.mt||'application/json'}; if(c.cr) hd['Content-Range']=c.cr; return new Response(txt,{status:200,headers:hd}); }catch(e){} } }catch(e){}
   const r=await _fetchBase(input,init);
-  if(r.ok){ r.clone().text().then(txt=>{ if(txt.length>=_CACHE_MIN) return _IDBC.put({k,tb,v:ver,body:txt,ct:r.headers.get('Content-Type'),cr:r.headers.get('Content-Range'),t:Date.now()}); }).catch(()=>{}); }
+  if(r.ok){ r.clone().text().then(async txt=>{ if(txt.length<_CACHE_MIN) return; const iv=crypto.getRandomValues(new Uint8Array(12)), ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(txt));
+      return _IDBC.put({k,tb,v:ver,iv,ct,mt:r.headers.get('Content-Type'),cr:r.headers.get('Content-Range'),t:Date.now()}); }).catch(()=>{}); }
   return r;
 }
 const _sb = supabase.createClient(SUPA_URL, SUPA_ANON_KEY, {
@@ -75,7 +85,7 @@ function _vivo(){ try{ sessionStorage.setItem('lt-vivo', String(Date.now())); }c
 function _paradoDemais(){ let v=0; try{ v=+sessionStorage.getItem('lt-vivo')||0; }catch(e){} return !v || (Date.now()-v) > _SESS_MAX_PARADO; }
 async function encerrarSessao(msg){
   try{ await _sb.auth.signOut({scope:'local'}); }catch(e){}
-  try{ sessionStorage.removeItem('lt-painel-auth'); sessionStorage.removeItem('lt-vivo'); localStorage.removeItem('lt-painel-auth');
+  try{ sessionStorage.removeItem('lt-painel-auth'); sessionStorage.removeItem('lt-vivo'); sessionStorage.removeItem('lt-ck'); localStorage.removeItem('lt-painel-auth');
        if(msg) sessionStorage.setItem('lt-msg', msg); }catch(e){}
   location.reload();
 }
@@ -1907,6 +1917,7 @@ async function entrar(){
     // 1. Autenticar no Supabase (email montado internamente)
     const {data:authData, error:authErr} = await _sb.auth.signInWithPassword({email, password:pw});
     if(authErr) throw authErr;
+    await window._cacheDefinirChave(pw,email);
     // 2. Verificar se usuário está na lista de autorizados
     const {data:authOk, error:authOkErr} = await _sb
       .from('usuarios_auth')
@@ -1948,7 +1959,7 @@ async function entrar(){
     try{ const m=sessionStorage.getItem('lt-msg'); if(m){ const le=document.getElementById('le'); if(le) le.textContent=m; sessionStorage.removeItem('lt-msg'); } }catch(e){}
     const {data:{session}} = await _sb.auth.getSession();
     if(!session) return; // sem sessão — mostra o login
-    if(_paradoDemais()||!navigator.onLine){ await _sb.auth.signOut({scope:'local'}).catch(()=>{}); try{sessionStorage.removeItem('lt-vivo')}catch(e){} const le=document.getElementById('le'); if(le) le.textContent='Sua sessão foi encerrada. Entre novamente.'; return; }
+    if(_paradoDemais()||!navigator.onLine){ await _sb.auth.signOut({scope:'local'}).catch(()=>{}); try{sessionStorage.removeItem('lt-vivo');sessionStorage.removeItem('lt-ck')}catch(e){} const le=document.getElementById('le'); if(le) le.textContent='Sua sessão foi encerrada. Entre novamente.'; return; }
     if(b){b.disabled=true;b.textContent='Restaurando sessão…';}
     const {data:authOk} = await _sb.from('usuarios_auth').select('ativo')
       .eq('email', session.user.email).eq('ativo', true).maybeSingle();
