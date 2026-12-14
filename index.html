@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261212-1101">
+<meta name="version" content="20261214-0919">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -22,7 +22,51 @@ const SUPA_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFz
 window._valHide = true; // valores em R$ ocultos por padrão — só aparecem ao clicar no olho
 // Sessão: vale só enquanto o navegador estiver aberto (sobrevive ao F5, cai ao fechar/desligar o PC)
 try{ localStorage.removeItem('lt-painel-auth'); }catch(e){}
+// ── Cópia local dos dados (IndexedDB): só baixa de novo uma tabela quando a importação dela mudou (import_log) ──
+// Vale só com usuário logado (a chave inclui o id do usuário); "Sair" apaga tudo; qualquer escrita na tabela apaga a cópia dela.
+const _CACHE_TAB={pedidos_atuais:['pedidos'],itens_atuais:['itens'],estoque:['estoque'],estoque_negativo:['neg'],compras:['compras'],estoque_wms:['ewms'],wms_pos_estoque:['pwms'],wms_pos_cad:['pwms_cad'],wms_pos_mapa:['pwms_mapa'],wms_tempos:['prodwms'],wms_mov:['mov'],erp_mov:['moverp'],relatorio_erica:['erica']};
+const _CACHE_MIN=30000; // só guarda respostas grandes (as pequenas são rápidas)
+const _fetchBase=window.fetch.bind(window);
+const _IDBC={db:null,
+  abrir(){ return this.db||(this.db=new Promise((ok,no)=>{ try{ const rq=indexedDB.open('lt-painel-cache',1); rq.onupgradeneeded=()=>{ const st=rq.result.createObjectStore('c',{keyPath:'k'}); st.createIndex('tb','tb'); }; rq.onsuccess=()=>ok(rq.result); rq.onerror=()=>no(rq.error); }catch(e){ no(e); } })); },
+  async get(k){ const db=await this.abrir(); return new Promise((ok,no)=>{ const r=db.transaction('c').objectStore('c').get(k); r.onsuccess=()=>ok(r.result||null); r.onerror=()=>no(r.error); }); },
+  async put(o){ const db=await this.abrir(); return new Promise((ok,no)=>{ const t=db.transaction('c','readwrite'); t.objectStore('c').put(o); t.oncomplete=()=>ok(); t.onerror=()=>no(t.error); t.onabort=()=>no(t.error); }); },
+  async purge(tb){ const db=await this.abrir(); return new Promise((ok)=>{ const t=db.transaction('c','readwrite'), st=t.objectStore('c'); if(tb){ const r=st.index('tb').openKeyCursor(IDBKeyRange.only(tb)); r.onsuccess=()=>{ const c=r.result; if(c){ st.delete(c.primaryKey); c.continue(); } }; } else st.clear(); t.oncomplete=()=>ok(); t.onerror=()=>ok(); t.onabort=()=>ok(); }); }
+};
+let _cVer=null,_cVerT=0,_cVerP=null;
+async function _cacheVersoes(h){
+  if(_cVer&&Date.now()-_cVerT<30000) return _cVer; if(_cVerP) return _cVerP;
+  _cVerP=(async()=>{ try{ const hh=new Headers(); hh.set('apikey',SUPA_ANON_KEY); hh.set('Authorization',h.get('Authorization'));
+      const r=await _fetchBase(SUPA_URL+'/rest/v1/import_log?select=fonte,loja,importado_em',{headers:hh}); if(!r.ok) return null;
+      const rows=await r.json(), m={}; rows.forEach(x=>{ (m[x.fonte]=m[x.fonte]||[]).push(x.loja+'='+x.importado_em); }); Object.keys(m).forEach(k=>m[k]=m[k].sort().join(';'));
+      _cVer=m; _cVerT=Date.now(); return m; }catch(e){ return null; } finally{ _cVerP=null; } })();
+  return _cVerP;
+}
+function _cacheSub(h){ try{ const t=(h.get('Authorization')||'').replace(/^Bearer\s+/i,''); if(t===SUPA_ANON_KEY) return ''; const p=JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))); return p.sub||''; }catch(e){ return ''; } }
+window._cacheLimpar=async()=>{ _cVer=null; _cVerT=0; try{ await _IDBC.purge(); }catch(e){} };
+window._cacheRever=()=>{ _cVerT=0; };
+async function _fetchCache(input,init){
+  let url='',metodo='GET',h=null;
+  try{ url=typeof input==='string'?input:(input&&input.url)||String(input); metodo=String((init&&init.method)||(input&&input.method)||'GET').toUpperCase(); h=new Headers((init&&init.headers)||(input&&input.headers)||{}); }catch(e){ return _fetchBase(input,init); }
+  if(url.indexOf(SUPA_URL+'/rest/v1/')!==0) return _fetchBase(input,init);
+  const tb=url.slice((SUPA_URL+'/rest/v1/').length).split('?')[0];
+  if(metodo!=='GET'&&metodo!=='HEAD'){ // escrita: apaga a cópia da tabela (RPC: apaga tudo) e força reler as datas de importação
+    const r=await _fetchBase(input,init); _cVerT=0;
+    if(r.ok||r.status<500){ try{ if(tb.indexOf('rpc/')===0) await _IDBC.purge(); else if(_CACHE_TAB[tb]) await _IDBC.purge(tb); }catch(e){} }
+    return r; }
+  const fontes=_CACHE_TAB[tb]; if(!fontes||metodo!=='GET') return _fetchBase(input,init);
+  const sub=_cacheSub(h); if(!sub) return _fetchBase(input,init);
+  let ver=null; try{ const m=await _cacheVersoes(h); if(m) ver=fontes.map(f=>m[f]||'-').join('|'); }catch(e){}
+  if(!ver) return _fetchBase(input,init);
+  const k=sub+'|'+url.slice(SUPA_URL.length)+'|'+(h.get('Accept')||'')+'|'+(h.get('Prefer')||'');
+  try{ const c=await _IDBC.get(k);
+    if(c&&c.v===ver){ const hd={'Content-Type':c.ct||'application/json'}; if(c.cr) hd['Content-Range']=c.cr; return new Response(c.body,{status:200,headers:hd}); } }catch(e){}
+  const r=await _fetchBase(input,init);
+  if(r.ok){ r.clone().text().then(txt=>{ if(txt.length>=_CACHE_MIN) return _IDBC.put({k,tb,v:ver,body:txt,ct:r.headers.get('Content-Type'),cr:r.headers.get('Content-Range'),t:Date.now()}); }).catch(()=>{}); }
+  return r;
+}
 const _sb = supabase.createClient(SUPA_URL, SUPA_ANON_KEY, {
+  global: { fetch: _fetchCache },
   auth: { persistSession: true, autoRefreshToken: true, storageKey: 'lt-painel-auth', storage: window.sessionStorage }
 });
 // Encerra a sessão: computador desligado/suspenso (página parada por mais de 2 min) ou internet caiu
@@ -637,7 +681,7 @@ table th.r button,table th[style*="text-align:right"] button{justify-content:cen
     <button class="hbtn" id="hbtn" type="button" hidden>☰ <span>Filtros</span><span id="fnb" class="nb" hidden></span></button>
     <button id="eye-val" class="bt" type="button" hidden onclick="toggleValores()" title="Mostrar valores em R$">👁️ Mostrar valores</button>
     <button id="th" class="bt" type="button" hidden>Tema</button>
-    <button id="btn-sair" class="bt" type="button" hidden style="background:transparent;border-color:var(--bd);color:var(--mu);font-size:.8rem" onclick="async function f(){try{sessionStorage.removeItem('_sess_ok');sessionStorage.removeItem('_sess_pedidos');}catch(e){}await _sb.auth.signOut();location.reload()}f()">Sair</button>
+    <button id="btn-sair" class="bt" type="button" hidden style="background:transparent;border-color:var(--bd);color:var(--mu);font-size:.8rem" onclick="async function f(){try{sessionStorage.removeItem('_sess_ok');sessionStorage.removeItem('_sess_pedidos');}catch(e){}try{await window._cacheLimpar()}catch(e){}await _sb.auth.signOut();location.reload()}f()">Sair</button>
   </div>
   <nav class="tabs" id="e-tabs" role="tablist" aria-label="Seções Estoque" hidden></nav>
   <nav class="tabs" id="p-tabs" role="tablist" aria-label="Seções Pedidos" hidden></nav>
@@ -1818,6 +1862,24 @@ async function carregarPedidosSupa(){
   return out;
 }
 
+
+// Pré-carrega as telas pesadas em segundo plano logo após entrar (com a cópia local isso leva poucos segundos), para abrirem prontas
+let _preP=null;
+function _preCarregar(){
+  if(_preP) return _preP;
+  _preP=(async()=>{
+    await new Promise(r=>setTimeout(r,900));
+    const ok=t=>{ try{ return typeof temTela!=='function'||temTela(t); }catch(e){ return true; } };
+    const passo=async(nome,f)=>{ try{ await f(); }catch(e){ console.warn('[pré-carga] '+nome,e); } };
+    if(ok('e')&&_dE){ await passo('estoque',()=>prepararEstoqueE(_dE)); await passo('saldo WMS',()=>carregarSaldoWms()); }
+    if(ok('g')) await passo('itens',()=>carregarItensGer());
+    if(ok('mov')&&window._movPre) await passo('movimentações',()=>window._movPre());
+  })();
+  return _preP;
+}
+// evita carregar o estoque duas vezes se a pessoa abrir a tela enquanto a pré-carga ainda roda
+(function(){ const f0=prepararEstoqueE; prepararEstoqueE=function(D){ if(D._pePr) return D._pePr; const p=f0(D); D._pePr=p; const lim=()=>{ if(D._pePr===p) D._pePr=null; }; p.then(lim,lim); return p; }; })();
+
 async function abrirDashboard(){
   iniciarVigiaSessao();
   await carregarAcesso(); aplicarAcesso();
@@ -1868,6 +1930,7 @@ async function entrar(){
     // 5. Entra no dashboard
     q('lp').value='';
     await abrirDashboard();
+    _preCarregar();
   }catch(x){
     console.error('[login]', x);
     er.textContent = x.message==='Invalid login credentials'
@@ -1897,6 +1960,7 @@ async function entrar(){
     let sec=''; try{ sec=localStorage.getItem('lt-sec')||''; }catch(e){}
     await abrirDashboard();
     if(sec==='e'||sec==='p'||sec==='g'||sec==='m') openSection(sec);
+    _preCarregar();
   }catch(e){ console.warn('[restore]',e); }
   finally{ if(b){b.disabled=false;b.textContent='Entrar';} }
 })();
@@ -2111,6 +2175,7 @@ async function registrarImport(fonte,loja,arquivo,linhas){
     const {error}=await _sb.from('import_log').upsert({fonte,loja:loja||'',importado_em:new Date().toISOString(),arquivo:arquivo||null,linhas:linhas==null?null:linhas,usuario:email},{onConflict:'fonte,loja'});
     if(error) console.warn('[import_log]',error.message);
   }catch(e){ console.warn('[import_log]',e); }
+  try{ window._cacheRever&&_cacheRever(); }catch(e){}
   return atualizarCarimbosImport();
 }
 async function atualizarCarimbosImport(){
@@ -9536,6 +9601,8 @@ window.bootG=async function(){
    if(e.target.closest('#m-clr')){ M.F={loja:'',ini:'',fim:'',op:'',usr:'',rua:'',dir:'',q:''}; M.pg=0; desenha(); return; }
   });
  }
+ window._movPre=()=>carregar(false);
+ window._movRecarregar=()=>carregar(true);
  window.bootM=async function(){
   liga();
   desenha(); await carregar(false); desenha();
