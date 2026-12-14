@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261214-0947">
+<meta name="version" content="20261214-1642">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1576,6 +1576,7 @@ async function prepararEstoqueE(D){
 // Recarrega o estoque do banco (LT + LL) e redesenha a seção Estoque — usado após importar planilhas
 function reiniciarEstoqueE(){
   _estoque=null; window._SW=null; if(_dE) _dE._estoqueOk=false; _bootedE=false;
+  try{ window._movReset&&window._movReset(); }catch(e){}
   const eapp=document.getElementById('e-app');
   if(eapp) eapp.innerHTML='<section class="fb gfb" id="e-gf" aria-label="Filtros gerais"></section><section class="fb" id="e-fb" aria-label="Filtros"></section><section class="kp" id="e-kp" aria-live="polite"></section><section class="ch" id="ch"></section><section class="tbl" id="e-tb"></section>';
   if(_curSection==='e'&&_dE){ _bootedE=true; prepararEstoqueE(_dE).then(()=>bootE(_dE)); }
@@ -5471,7 +5472,7 @@ async function importarPosicoesWms(input){
     if(lbl) lbl.className='imp-card done';
     Object.keys(lidos).forEach(t=>{ if(lidos[t]) registrarImport(t==='est'?'pwms':'pwms_'+t,loja,lidos[t].arq.join(', '),lidos[t].rows.length); });
     msg(`✅ Posições WMS da ${loja} atualizadas — ${res.join(' · ')}${ignorados.length?` · ignorados: ${ignorados.map(_pwkEsc).join(', ')}`:''}. Abra <b>Estoque → Estoque ERP × WMS</b>.`,'ok');
-    if(typeof window._rerenderE==='function'&&document.querySelector('#e-tabs [data-tab="sp"][aria-selected="true"]')) window._rerenderE();
+    reiniciarEstoqueE();
   }catch(e){
     console.error('[posições WMS]',e); if(lbl) lbl.className='imp-card';
     msg('❌ '+_pwkEsc(e.message||String(e))+(/xls/i.test(String(e.message))?'':' — se o .xls antigo não abrir, salve-o como .xlsx no Excel e importe de novo.'),'err');
@@ -5586,7 +5587,7 @@ async function importarEstoqueWms(input, loja){
     if(lbl) lbl.className='imp-card done';
     registrarImport('ewms',loja,file.name,rows.length);
     msg(`✅ ${rows.length} linhas do Estoque WMS (${loja}) importadas! Abra Estoque → Estoque ERP × WMS.`,'ok');
-    if(typeof window._rerenderE==='function') window._rerenderE();
+    reiniciarEstoqueE(); // refaz o saldo WMS e a lista ERP × WMS com o arquivo novo (antes ficava a lista antiga até recarregar a página)
   }catch(e){
     if(lbl) lbl.className='imp-card err'; msg('❌ '+e.message,'err'); input.value='';
   }
@@ -9707,6 +9708,7 @@ window.bootG=async function(){
  }
  window._movPre=()=>carregar(false);
  window._movRecarregar=()=>carregar(true);
+ window._movReset=()=>{ M.C={}; M.ok=false; }; // códigos principal/WMS vêm do cruzamento ERP × WMS: refaz depois de importar estoque
  window.bootM=async function(){
   liga();
   desenha(); await carregar(false); desenha();
