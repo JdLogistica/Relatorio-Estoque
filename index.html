@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261214-1642">
+<meta name="version" content="20261215-1646">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1922,6 +1922,12 @@ function _preCarregar(){
   return _preP;
 }
 // evita carregar o estoque duas vezes se a pessoa abrir a tela enquanto a pré-carga ainda roda
+// bootE registra ouvintes no document/window; ao refazer o Estoque (reiniciarEstoqueE) os antigos ficavam ativos e, por exemplo, o botão Exportar baixava 2 arquivos (um com a lista velha).
+(function(){ const f0=bootE; bootE=function(D){
+  (window._bootELs||[]).forEach(([t,ty,fn,op])=>{ try{ t.removeEventListener(ty,fn,op); }catch(e){} }); window._bootELs=[];
+  const da=document.addEventListener, wa=window.addEventListener, mk=(t,o)=>function(ty,fn,op){ window._bootELs.push([t,ty,fn,op]); return o.call(t,ty,fn,op); };
+  document.addEventListener=mk(document,da); window.addEventListener=mk(window,wa);
+  try{ return f0(D); } finally{ document.addEventListener=da; window.addEventListener=wa; } }; })();
 (function(){ const f0=prepararEstoqueE; prepararEstoqueE=function(D){ if(D._pePr) return D._pePr; const p=f0(D); D._pePr=p; const lim=()=>{ if(D._pePr===p) D._pePr=null; }; p.then(lim,lim); return p; }; })();
 
 async function abrirDashboard(){
@@ -3646,7 +3652,7 @@ function render(){
    dvBloco('lista',2,'Divergências de estoque — lista atual','itens do pedido de divergência de hoje, com saldo ERP/WMS, locações e classe 80/20',tableHtml(rs)); }
  else if(cur==='sp'){ const hr=!!S.sp.hideR, ht=!!S.sp.hideT;
   const bar=(id,tt,h)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.2rem 0 .5rem"><b style="font-size:.9rem">${tt}</b><button type="button" class="bt" data-th="${id}" aria-pressed="${h}" style="font-size:.78rem">${h?'▸ Mostrar':'▾ Ocultar'}</button></div>`;
-  $('#e-tb').innerHTML=bar('R','Resumo por marca',hr)+(hr?'':resumoMarcaHtml(rs))+bar('T','Itens por locação (ERP × WMS)',ht)+(ht?'':tableHtml(rs));
+  $('#e-tb').innerHTML=bar('T','Itens por locação (ERP × WMS)',ht)+(ht?'':tableHtml(rs));
   const bx=document.getElementById('rm-xl'); if(bx) bx.onclick=()=>{ const q=v=>'"'+String(v).replace(/"/g,'""')+'"'; const g=new Map(); rs.forEach(r=>{ const m=r.m||'Sem marca'; let o=g.get(m); if(!o){ o={it:new Set(),s:0,q:0,ve:0,vw:0}; g.set(m,o);} o.it.add(r._k); o.s+=r.s||0; o.q+=r.q||0; o.ve+=r.ve||0; o.vw+=r.vw||0; });
    const L=[['Marca','Itens','Saldo ERP','Saldo WMS','Dif. (pç)','Valor ERP','Valor WMS'],...[...g].sort((a,b)=>(b[1].ve+b[1].vw)-(a[1].ve+a[1].vw)).map(([m,o])=>[m,o.it.size,o.s,o.q,o.q-o.s,o.ve.toFixed(2).replace('.',','),o.vw.toFixed(2).replace('.',',')])];
    const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\ufeff'+L.map(l=>l.map(q).join(';')).join('\n')],{type:'text/csv;charset=utf-8'})); a.download='estoque-resumo-por-marca.csv'; a.click(); URL.revokeObjectURL(a.href); }; }
@@ -5059,7 +5065,12 @@ document.addEventListener('click',e=>{
   if(TB[cur].abc) TB[cur].abc(rs); const so=S[cur].so; if(so) rs=rs.slice().sort((x,y)=>_cmpDir(x[so[0]],y[so[0]],so[1]));
   const pc=v=>(v||0).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
   const vv=(r,k)=>k==='v'&&TB[cur].abc?'R$ '+(r.v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):k==='_pv'||k==='_ac'?pc(r[k]):k==='_cl'?(r._cl=='A'?'A · 80% do valor':'B · 20% restante'):cur==='sp'&&k==='c'&&r._soWms?'':r[k];
-  const csv=[c.map(x=>q(x[1])).join(';'),...rs.map(r=>c.map(x=>q(vv(r,x[0]))).join(';'))].join('\r\n');
+  let csv=[c.map(x=>q(x[1])).join(';'),...rs.map(r=>c.map(x=>q(vv(r,x[0]))).join(';'))].join('\r\n');
+  if(cur==='sp'){ // Excel para localizar no estoque: uma linha por endereço, com o item repetido em todas as linhas e o endereço separado em Rua/Prédio/Nível/Apto
+   const nb=v=>v==null||v===''?'':v, dec=v=>String(Number(v||0).toFixed(2)).replace('.',',');
+   const H=['Filial','Cód. principal','Cód. Danfe','Cód. WMS','Descrição','Marca','Endereço WMS','Rua','Prédio','Nível','Apto','Qtd no endereço (WMS)','Locação ERP','Saldo ERP (na locação)','Saldo ERP total','Saldo WMS total','Situação','Dif. do item (pç)','Custo un.','Valor ERP','Valor WMS'];
+   const L=rs.map(r=>[r.lj,r._soWms?'':r.c,r.r,r.cw,r.d,r.m,r.hasW?(r.wp==='Sem endereço'?'(sem endereço)':r.wp):'',r.hasW?r.rn:'',r.hasW?r.pn:'',r.hasW?r.nn:'',r.hasW?r.an:'',r.hasW?r.q:'',r.hasE?r.l:'',r.hasE?r.s:'',r.tl,r.tq,r.wx,r.dvg==='Sem dados do WMS'?'':r.tq-r.tl,r._soWms?'':dec(r.cu),r.hasE&&!r._soWms?dec(r.ve):'',r.hasW&&!r._soWms?dec(r.vw):''].map(nb));
+   csv=[H.map(q).join(';'),...L.map(l=>l.map(q).join(';'))].join('\r\n'); }
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download=`lojao-${cur}.csv`;a.click();return URL.revokeObjectURL(a.href)}
  // theme handled globally
 });
