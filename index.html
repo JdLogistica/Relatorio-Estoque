@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261215-1646">
+<meta name="version" content="20261215-1650">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1059,6 +1059,37 @@ table th.r button,table th[style*="text-align:right"] button{justify-content:cen
         <div id="imp-mov-status" class="imp-status" style="display:none"></div>
       </div>
       <!-- Movimentações ERP (Excel: Movimento de produtos por período) -->
+      <div id="imp-mapa-upload-area">
+        <div style="margin-top:.9rem;margin-bottom:.35rem;display:flex;align-items:center;gap:.5rem;flex-wrap:wrap">
+          <span style="font-size:.8rem;color:var(--mu);font-weight:700;text-transform:uppercase;letter-spacing:.04em">Mapeamento do produto (WMS)</span>
+          <span style="font-size:.7rem;color:var(--mu);background:var(--s2);border:1px solid var(--bd);border-radius:4px;padding:.1rem .4rem">Excel "Mapeamento WMS" (Código, Referência, Posição, Mínimo, Máximo…) · substitui a carga anterior da filial</span>
+        </div>
+        <div class="imp-cards">
+          <label class="imp-card" id="lbl-mapa-lt">
+            <input type="file" id="imp-mapa-lt" accept=".xlsx,.xls,.csv" onchange="importarMapaWms(this,'LT')">
+            <div class="imp-card-left">
+              <span class="imp-card-icon">🗺️</span>
+              <div>
+                <strong>Mapeamento do produto LT</strong>
+                <small id="nm-mapa-lt">Nenhum arquivo selecionado</small>
+              </div>
+            </div>
+            <span class="imp-card-btn">Importar</span>
+          </label>
+          <label class="imp-card" id="lbl-mapa-ll">
+            <input type="file" id="imp-mapa-ll" accept=".xlsx,.xls,.csv" onchange="importarMapaWms(this,'LL')">
+            <div class="imp-card-left">
+              <span class="imp-card-icon">🗺️</span>
+              <div>
+                <strong>Mapeamento do produto LL</strong>
+                <small id="nm-mapa-ll">Nenhum arquivo selecionado</small>
+              </div>
+            </div>
+            <span class="imp-card-btn">Importar</span>
+          </label>
+        </div>
+        <div id="imp-mapa-status" class="imp-status" style="display:none"></div>
+      </div>
       <div id="imp-moverp-upload-area">
         <div style="margin-top:.9rem;margin-bottom:.35rem;display:flex;align-items:center;gap:.5rem;flex-wrap:wrap">
           <span style="font-size:.8rem;color:var(--mu);font-weight:700;text-transform:uppercase;letter-spacing:.04em">Movimentações ERP</span>
@@ -1546,8 +1577,8 @@ async function prepararEstoqueE(D){
     D.sp_all = rows;
     D.sl = rows.filter(r=>r.s>0 && !r.l).map(r=>({c:r.c, r:r.r, lj:r.lj, d:r.d, m:r.m, s:r.s, w:r.w, cu:r.cu}));
     try{ await carregarSaldoWms();
-      rows.forEach(r=>{ const w=wmsDe(r.lj,r.r,r.s); r.wq=w.q; r.wx=w.tem?w.st:'Sem dados do WMS'; r.wp=w.pos; r.cw=w.cw; });
-      D.sl.forEach(r=>{ const w=wmsDe(r.lj,r.r,r.s); r.wq=w.q; r.cw=w.cw; r.wp=w.pos; });
+      rows.forEach(r=>{ const w=wmsDe(r.lj,r.r,r.s); r.wq=w.q; r.wx=w.tem?w.st:'Sem dados do WMS'; r.wp=w.pos; r.cw=w.cw; r.mp=mapaDe(r.lj,r.r).txt; });
+      D.sl.forEach(r=>{ const w=wmsDe(r.lj,r.r,r.s); r.wq=w.q; r.cw=w.cw; r.wp=w.pos; r.mp=mapaDe(r.lj,r.r).txt; });
       // itens só do WMS não têm marca no ERP: a descrição do WMS termina com a marca (ex.: "... RETRO GET", "... TECH PARTS");
       // procura essa marca entre as marcas já cadastradas no ERP (7 primeiras letras, como o ERP grava).
       const _mk=(()=>{ const B=new Map(); rows.forEach(r=>{ const b=String(r.m||'').replace(/\s+\d$/,'').trim().toUpperCase(); if(b.length>=3&&!/IMP|^USA$/.test(b)) B.set(b,(B.get(b)||0)+1); }); const L=[...B.keys()].sort((a,b)=>b.length-a.length);
@@ -1559,7 +1590,7 @@ async function prepararEstoqueE(D){
     try{ const mp=new Map(), cod=v=>String(v==null?'':v).trim();
       rows.forEach(r=>{ [r.c,r.r].forEach(c=>{ const k=r.lj+'|'+cod(c); if(cod(c)&&!mp.has(k)) mp.set(k,r); }); });
       (D.dv||[]).forEach(x=>{ const p=cod(x.p); let s=mp.get((x.lj||'')+'|'+p); if(!s&&!x.lj) s=rows.find(r=>cod(r.c)===p||cod(r.r)===p);
-        x.le=s?(s.l||''):''; x.lw=s?(s.wp||''):''; });
+        x.le=s?(s.l||''):''; x.lw=s?(s.wp||''):''; x.mp=s?(s.mp||''):''; });
     }catch(e){ console.warn('[divergências: locação]',e); }
     // estoque negativo (relatório do ERP) — cruzado com o saldo do WMS pelo Cód. Danfe
     try{ const NG=await carregarEstoqueNeg();
@@ -2216,7 +2247,7 @@ async function checkImport(){ if(_ACC.ok) return _ACC.nivel==='importar'; return
 
 // ── Última atualização de cada importação (tabela import_log) ──
 const IMP_FONTES=[['pedidos','Pedidos',1],['itens','Itens dos pedidos',1],['estoque','Estoque ERP',1],['neg','Estoque negativo',1],['compras','Compras (pedidos de compra)',1],['ewms','Estoque WMS',1],['pwms','Posições WMS · Estoque Posição',1],['pwms_mapa','Posições WMS · Mapeamento',1],['pwms_cad','Posições WMS · Cadastro de posições',1],['mov','Movimentações WMS (PDF)',1],['moverp','Movimentações ERP (Excel)',1],['prodwms','Produtividade WMS',0],['erica','Relatório ERICA',0]];
-const IMP_CARDS={'lbl-lt':['pedidos','LT'],'lbl-ll':['pedidos','LL'],'lbl-itens-lt':['itens','LT'],'lbl-itens-ll':['itens','LL'],'lbl-estoque-lt':['estoque','LT'],'lbl-estoque-ll':['estoque','LL'],'lbl-neg-lt':['neg','LT'],'lbl-neg-ll':['neg','LL'],'lbl-compras-lt':['compras','LT'],'lbl-compras-ll':['compras','LL'],'lbl-ewms-lt':['ewms','LT'],'lbl-ewms-ll':['ewms','LL'],'lbl-erica':['erica',''],'lbl-prodwms-pasta':['prodwms',''],'lbl-prodwms-arqs':['prodwms',''],'lbl-pwms':['pwms','*'],'lbl-pwms-arq':['pwms','*'],'lbl-mov-lt':['mov','LT'],'lbl-mov-ll':['mov','LL'],'lbl-moverp-lt':['moverp','LT'],'lbl-moverp-ll':['moverp','LL']};
+const IMP_CARDS={'lbl-lt':['pedidos','LT'],'lbl-ll':['pedidos','LL'],'lbl-itens-lt':['itens','LT'],'lbl-itens-ll':['itens','LL'],'lbl-estoque-lt':['estoque','LT'],'lbl-estoque-ll':['estoque','LL'],'lbl-neg-lt':['neg','LT'],'lbl-neg-ll':['neg','LL'],'lbl-compras-lt':['compras','LT'],'lbl-compras-ll':['compras','LL'],'lbl-ewms-lt':['ewms','LT'],'lbl-ewms-ll':['ewms','LL'],'lbl-erica':['erica',''],'lbl-prodwms-pasta':['prodwms',''],'lbl-prodwms-arqs':['prodwms',''],'lbl-pwms':['pwms','*'],'lbl-pwms-arq':['pwms','*'],'lbl-mov-lt':['mov','LT'],'lbl-mov-ll':['mov','LL'],'lbl-moverp-lt':['moverp','LT'],'lbl-moverp-ll':['moverp','LL'],'lbl-mapa-lt':['pwms_mapa','LT'],'lbl-mapa-ll':['pwms_mapa','LL']};
 function _impFmt(t){ if(!t) return ''; const d=new Date(t); if(isNaN(d)) return ''; return d.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}).replace(',',''); }
 function _impAgo(t){ const m=Math.round((Date.now()-new Date(t))/60000); if(!(m>=0)) return ''; if(m<2) return 'agora'; if(m<60) return 'há '+m+' min'; const h=Math.round(m/60); if(h<48) return 'há '+h+' h'; return 'há '+Math.round(h/24)+' dias'; }
 function _impGet(fonte,loja){ const L=window._IMPLOG||[]; if(loja==='*'){ const a=L.filter(r=>r.fonte===fonte||r.fonte==='pwms_mapa'||r.fonte==='pwms_cad'); return a.sort((x,y)=>String(y.importado_em).localeCompare(String(x.importado_em)))[0]||null; } return L.find(r=>r.fonte===fonte&&(r.loja||'')===(loja||''))||null; }
@@ -2239,7 +2270,7 @@ async function atualizarCarimbosImport(){
 async function limparImport(id,btn){
   const [fonte,loja]=IMP_CARDS[id]||[]; if(!fonte) return;
   if(!(await checkImport())){ alert('Seu nível de acesso não permite limpar importações.'); return; }
-  const nomes={pedidos:'Pedidos',itens:'Itens dos pedidos',estoque:'Estoque ERP',neg:'Estoque negativo',compras:'Compras',ewms:'Estoque WMS',pwms:'Posições WMS',prodwms:'Produtividade WMS',mov:'Movimentações WMS',moverp:'Movimentações ERP'};
+  const nomes={pedidos:'Pedidos',itens:'Itens dos pedidos',estoque:'Estoque ERP',neg:'Estoque negativo',compras:'Compras',ewms:'Estoque WMS',pwms:'Posições WMS',prodwms:'Produtividade WMS',mov:'Movimentações WMS',moverp:'Movimentações ERP',pwms_mapa:'Mapeamento do produto'};
   let lojas=[loja];
   if(loja==='*') lojas=[...new Set((window._IMPLOG||[]).filter(r=>/^pwms/.test(r.fonte)&&r.loja).map(r=>r.loja))];
   const alvo=loja==='*'?(lojas.join(' e ')||'—'):(loja||'');
@@ -2313,7 +2344,7 @@ async function renderImportArea(){
     area.innerHTML = `<p class="imp-no-admin">🔒 Seu nível de acesso não permite importar planilhas.</p>`;
   }
   // Mostra/oculta cards de estoque, itens e erica conforme admin
-  ['imp-itens-upload-area','imp-estoque-upload-area','imp-neg-upload-area','imp-compras-upload-area','imp-mov-upload-area','imp-moverp-upload-area','imp-erica-upload-area'].forEach(id=>{
+  ['imp-itens-upload-area','imp-estoque-upload-area','imp-neg-upload-area','imp-compras-upload-area','imp-mov-upload-area','imp-moverp-upload-area','imp-mapa-upload-area','imp-erica-upload-area'].forEach(id=>{
     const el=document.getElementById(id); if(el) el.style.display=admin?'':'none';
   });
   atualizarCarimbosImport();
@@ -3213,14 +3244,14 @@ function unificarEstoque(D){
     const wl=o&&o.pl?[...o.pl].filter(([,q])=>q!==0).sort((a,b)=>b[1]-a[1]):[];
     const tl=g.erp.reduce((a,e)=>a+e.s,0), tq=o?o.q:0;
     const st=!temW?'Sem dados do WMS':tq>0&&tl<=0?WX[4]:tq<=0&&tl>0?WX[3]:tq===tl?WX[0]:tq>tl?WX[1]:WX[2];
-    const eLocs=new Set(g.erp.map(e=>e.l).filter(Boolean)), hl=eLocs.size>0, hw=wl.length>0;
+    const mpd=mapaDe(g.lj,g.ref), eLocs=new Set(g.erp.map(e=>e.l).filter(Boolean)), hl=eLocs.size>0, hw=wl.length>0;
     const lcu=hl&&hw?'ERP e WMS':hl?'Só ERP':hw?'Só WMS':'Sem locação';
     const nl=Math.max(eLocs.size,wl.length), n=Math.max(g.erp.length,wl.length,1), cu=g.cu||0;
     const fs=tl===0?'0':tl===1?'1':tl<=5?'2–5':tl<=10?'6–10':tl<=50?'11–50':tl<=200?'51–200':'201+';
     for(let i=0;i<n;i++){
       const e=g.erp[i], w=wl[i], q=w?w[1]:0, sv=e?e.s:0;
       out.push({_u:1,_k:g.k,_n:i===0?1:0,_soWms:!!g.soWms,_hl:hl,_nl:nl,lj:g.lj,r:g.ref,c:g.c,cw:o?o.cw||'':'',d:g.d||'',m:g.m||'Sem marca',
-        l:e?e.l:'',hasE:!!e,s:sv,wp:w?w[0]:'',hasW:!!w,q,ru:w?pEnd(w[0]).ru:'',pd:w?pEnd(w[0]).pd:'',nv:w?pEnd(w[0]).nv:'',rn:w?pEnd(w[0]).rn:'',pn:w?pEnd(w[0]).pn:'',nn:w?pEnd(w[0]).nn:'',an:w?pEnd(w[0]).an:'',cu,ve:sv*cu,vw:q*cu,
+        mp:mpd.txt,mmin:mpd.min,mmax:mpd.max,l:e?e.l:'',hasE:!!e,s:sv,wp:w?w[0]:'',hasW:!!w,q,ru:w?pEnd(w[0]).ru:'',pd:w?pEnd(w[0]).pd:'',nv:w?pEnd(w[0]).nv:'',rn:w?pEnd(w[0]).rn:'',pn:w?pEnd(w[0]).pn:'',nn:w?pEnd(w[0]).nn:'',an:w?pEnd(w[0]).an:'',cu,ve:sv*cu,vw:q*cu,
         wx:st,dvg:!temW?'Sem dados do WMS':st===WX[0]?'Igual nos dois':'Divergente',lcu,tl,tq,adif:temW?Math.abs(tq-tl):0,dif:i===0&&temW?tq-tl:null,
         c2:g.soWms?'Só no WMS (sem cadastro no ERP)':g.cv?'Com 1ª conversão':'Sem 1ª conversão',fs});
     }
@@ -3279,7 +3310,7 @@ inv:{n:'Inventário',rows:D.inv,s:['c','r','p'],ph:'Buscar código, referência 
  kpi:rs=>{const seen=new Set();let u=0;rs.forEach(r=>{if(!seen.has(r.c)){seen.add(r.c);u+=r.e}});
   return[['Produtos (SKU)',N(seen.size),N(rs.length)+' endereços'],['Peças em estoque',N(sum(rs,'e')),N(u)+' sem repetir endereços'],['Estoque zerado',N(rs.filter(r=>!r.e).length),'endereços'],['Sem contagem registrada',N(rs.filter(r=>!r.ct).length),'endereços']]},
  ch:[{t:'Mapa do depósito (rua × prédio)',heat:1},{t:'Endereços por faixa de estoque',k:'fx',ord:FX,type:'col'},{t:'Endereços por nível',k:'ni',ord:'key',type:'col',pre:'N'},{t:'Situação da contagem',k:'cl',type:'donut',u:'endereços',col:{'Sem registro':'var(--bad)','1 contagem':'var(--y)','2 contagens':'var(--tx)'}}]},
-sp:{n:'Estoque ERP × WMS',rows:unificarEstoque(D),s:['c','r','cw','d','m','l','wp'],ph:'Buscar código, Danfe, descrição, marca ou locação',
+sp:{n:'Estoque ERP × WMS',rows:unificarEstoque(D),s:['c','r','cw','d','m','l','wp','mp'],ph:'Buscar código, Danfe, descrição, marca, locação ou mapeamento',
  f:[['dvg','Divergência ERP × WMS'],['wx','WMS × ERP'],['lcu','Locação ERP × WMS'],['c2','1ª conversão']],
  col:[['lj','Filial'],
   ['c','Cód. principal','',r=>ctn(r,r.c&&!r._soWms?`<b>${esc(r.c)}</b>`:'—')],
@@ -3291,6 +3322,7 @@ sp:{n:'Estoque ERP × WMS',rows:unificarEstoque(D),s:['c','r','cw','d','m','l','
   ['s','Saldo ERP','r',r=>r.hasE?N(r.s):'<span class="mu">—</span>'],
   ['wp','Posição WMS','',r=>r.hasW?esc(r.wp):'<span class="mu">—</span>'],
   ['q','Saldo WMS','r',r=>r.hasW?N(r.q):'<span class="mu">—</span>'],
+  ['mp','Mapeamento','',r=>ctn(r,r.mp?`<span title="Posição onde o produto foi mapeado no WMS${r.mmin!=null||r.mmax!=null?' · mín '+(r.mmin??'—')+' / máx '+(r.mmax??'—'):''}">${esc(r.mp)}</span>`:'<span class="mu">—</span>')],
   ['wx','Situação','',r=>r._n?`<span class="bd ${_wxCor(r.wx)}" style="font-size:.66rem">${r.wx===WX[0]?'igual':r.wx===WX[4]?'só WMS':r.wx===WX[3]?'só ERP':r.wx==='Sem dados do WMS'?'sem WMS':r.wx===WX[1]?'WMS maior':'WMS menor'}</span>`:''],
   ['dif','Dif. (pç)','r',r=>r.dif==null||!r.dif?'<span class="mu">—</span>':`<b style="color:${r.dif>0?'var(--y)':'var(--bad)'}">${r.dif>0?'+':''}${N(r.dif)}</b>`],
   ['cu','Custo un.','r',r=>r._soWms?'<span class="mu">—</span>':BRL(r.cu)],
@@ -3323,14 +3355,14 @@ sp:{n:'Estoque ERP × WMS',rows:unificarEstoque(D),s:['c','r','cw','d','m','l','
 dv:{n:'Divergências',rows:D.dv,s:['p','d','m','ped'],ph:'Buscar produto, descrição, marca ou pedido',
  f:[['st','Situação do saldo']],
  note:()=>`Pedido ${D.meta.pd} · Vendedor ${D.meta.ve} · Entrega ${D.meta.en}`+(D.dv.some(r=>r.ped&&String(r.ped)!==String(D.meta.pd))?' · + itens dos pedidos “Não separar” / “Divergência de estoque” das filiais fora da planilha':''),
- col:[['lj','Filial'],['ped','Pedido'],['p','Produto'],['d','Descrição'],['m','Marca'],['le','Locação ERP','',r=>r.le?esc(r.le):'—'],['lw','Locação WMS','',r=>r.lw?esc(r.lw):'—'],['q','Qtde. pedida','r',r=>N(r.q)],['s','Saldo','r',r=>N(r.s)],['v','Total','r',r=>BRL(r.v)],['_pv','% do valor','r',r=>(r._pv||0).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%'],['_ac','% acumulado','r',r=>(r._ac||0).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%'],['_cl','Classe 80/20','',r=>r._cl=='A'?bd('A · 80% do valor','wn'):bd('B · 20% restante','')],['st','Situação','',r=>bd(r.st,r.st=='Sem saldo'?'bad':r.st=='Saldo parcial'?'wn':'ok')]],
+ col:[['lj','Filial'],['ped','Pedido'],['p','Produto'],['d','Descrição'],['m','Marca'],['le','Locação ERP','',r=>r.le?esc(r.le):'—'],['lw','Locação WMS','',r=>r.lw?esc(r.lw):'—'],['mp','Mapeamento','',r=>r.mp?esc(r.mp):'—'],['q','Qtde. pedida','r',r=>N(r.q)],['s','Saldo','r',r=>N(r.s)],['v','Total','r',r=>BRL(r.v)],['_pv','% do valor','r',r=>(r._pv||0).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%'],['_ac','% acumulado','r',r=>(r._ac||0).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%'],['_cl','Classe 80/20','',r=>r._cl=='A'?bd('A · 80% do valor','wn'):bd('B · 20% restante','')],['st','Situação','',r=>bd(r.st,r.st=='Sem saldo'?'bad':r.st=='Saldo parcial'?'wn':'ok')]],
  abc:abcValor,
  kpi:rs=>{const nA=abcValor(rs),z=rs.filter(r=>r.st=='Sem saldo').length,p=rs.filter(r=>r.st=='Saldo parcial').length;
   return[['Valor total',BRL(sum(rs,'v')),N(sum(rs,'q'))+' peças pedidas'],['Itens divergentes',N(rs.length)],['Classe A · 80% do valor',N(nA),PC(nA,rs.length)+' dos itens'],['Sem saldo',N(z),PC(z,rs.length)+' dos itens'],['Saldo parcial',N(p),PC(p,rs.length)+' dos itens']]},
  ch:[{t:'Valor por marca (Pareto 80/20)',k:'m',v:'v',fmt:BRL,pr:1,nm:'marcas'},{t:'Situação do saldo',k:'st',type:'donut',col:{'Sem saldo':'var(--bad)','Saldo parcial':'var(--y)','Saldo suficiente':'var(--ok)'}},{t:'Pareto do valor por marca (80/20)',k:'m',v:'v',fmt:BRL,type:'pareto',nm:'marcas'},{t:'Pareto do valor por item (80/20)',k:'pl',v:'v',fmt:BRL,type:'pareto',nm:'itens',lab:k=>k.split(' ')[0]}]},
 sl:{n:'Sem locação',rows:D.sl,s:['c','r','cw','d','m'],ph:'Buscar código, Danfe (LL/LT), cód. WMS, descrição ou marca',
  f:[],
- col:[['c','Código'],['r','Cód. Danfe (LL/LT)','',r=>r.r?`<b>${esc(r.r)}</b>`:'—'],['cw','Cód. WMS','',r=>r.cw?esc(r.cw):'—'],['d','Descrição'],['m','Marca'],['s','Saldo ERP','r',r=>N(r.s)],['wq','Saldo WMS','r',r=>wmsCel(r.lj,r.r,r.s)],['wp','Posição WMS','',r=>dash()(r.wp)],['w','Peso (kg)','r',r=>N(r.w)],['cu','Custo líquido','r',r=>BRL(r.cu)]],
+ col:[['c','Código'],['r','Cód. Danfe (LL/LT)','',r=>r.r?`<b>${esc(r.r)}</b>`:'—'],['cw','Cód. WMS','',r=>r.cw?esc(r.cw):'—'],['d','Descrição'],['m','Marca'],['s','Saldo ERP','r',r=>N(r.s)],['wq','Saldo WMS','r',r=>wmsCel(r.lj,r.r,r.s)],['wp','Posição WMS','',r=>dash()(r.wp)],['mp','Mapeamento','',r=>r.mp?esc(r.mp):'—'],['w','Peso (kg)','r',r=>N(r.w)],['cu','Custo líquido','r',r=>BRL(r.cu)]],
  kpi:rs=>[['Itens com saldo e sem locação',N(rs.length)],['Saldo total',N(sum(rs,'s')),'peças'],['Com custo informado',N(rs.filter(r=>r.cu>0).length)]],
  ch:[{t:'Saldo por marca',k:'m',v:'s'}]}
 };
@@ -5068,8 +5100,8 @@ document.addEventListener('click',e=>{
   let csv=[c.map(x=>q(x[1])).join(';'),...rs.map(r=>c.map(x=>q(vv(r,x[0]))).join(';'))].join('\r\n');
   if(cur==='sp'){ // Excel para localizar no estoque: uma linha por endereço, com o item repetido em todas as linhas e o endereço separado em Rua/Prédio/Nível/Apto
    const nb=v=>v==null||v===''?'':v, dec=v=>String(Number(v||0).toFixed(2)).replace('.',',');
-   const H=['Filial','Cód. principal','Cód. Danfe','Cód. WMS','Descrição','Marca','Endereço WMS','Rua','Prédio','Nível','Apto','Qtd no endereço (WMS)','Locação ERP','Saldo ERP (na locação)','Saldo ERP total','Saldo WMS total','Situação','Dif. do item (pç)','Custo un.','Valor ERP','Valor WMS'];
-   const L=rs.map(r=>[r.lj,r._soWms?'':r.c,r.r,r.cw,r.d,r.m,r.hasW?(r.wp==='Sem endereço'?'(sem endereço)':r.wp):'',r.hasW?r.rn:'',r.hasW?r.pn:'',r.hasW?r.nn:'',r.hasW?r.an:'',r.hasW?r.q:'',r.hasE?r.l:'',r.hasE?r.s:'',r.tl,r.tq,r.wx,r.dvg==='Sem dados do WMS'?'':r.tq-r.tl,r._soWms?'':dec(r.cu),r.hasE&&!r._soWms?dec(r.ve):'',r.hasW&&!r._soWms?dec(r.vw):''].map(nb));
+   const H=['Filial','Cód. principal','Cód. Danfe','Cód. WMS','Descrição','Marca','Endereço WMS','Rua','Prédio','Nível','Apto','Qtd no endereço (WMS)','Mapeamento WMS (posição)','Mín. mapeado','Máx. mapeado','Locação ERP','Saldo ERP (na locação)','Saldo ERP total','Saldo WMS total','Situação','Dif. do item (pç)','Custo un.','Valor ERP','Valor WMS'];
+   const L=rs.map(r=>[r.lj,r._soWms?'':r.c,r.r,r.cw,r.d,r.m,r.hasW?(r.wp==='Sem endereço'?'(sem endereço)':r.wp):'',r.hasW?r.rn:'',r.hasW?r.pn:'',r.hasW?r.nn:'',r.hasW?r.an:'',r.hasW?r.q:'',r.mp,r.mmin,r.mmax,r.hasE?r.l:'',r.hasE?r.s:'',r.tl,r.tq,r.wx,r.dvg==='Sem dados do WMS'?'':r.tq-r.tl,r._soWms?'':dec(r.cu),r.hasE&&!r._soWms?dec(r.ve):'',r.hasW&&!r._soWms?dec(r.vw):''].map(nb));
    csv=[H.map(q).join(';'),...L.map(l=>l.map(q).join(';'))].join('\r\n'); }
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download=`lojao-${cur}.csv`;a.click();return URL.revokeObjectURL(a.href)}
  // theme handled globally
@@ -5489,6 +5521,34 @@ async function importarPosicoesWms(input){
     msg('❌ '+_pwkEsc(e.message||String(e))+(/xls/i.test(String(e.message))?'':' — se o .xls antigo não abrir, salve-o como .xlsx no Excel e importe de novo.'),'err');
   }finally{ input.value=''; }
 }
+
+// Importa só o Mapeamento de Produto (um Excel por filial) — onde cada produto foi mapeado (Posição = R+P+N+A juntos)
+async function importarMapaWms(input,loja){
+  const st=document.getElementById('imp-mapa-status'), lbl=document.getElementById('lbl-mapa-'+loja.toLowerCase()), nm=document.getElementById('nm-mapa-'+loja.toLowerCase());
+  const msg=(t,cls)=>{ if(st){ st.style.display='block'; st.className='imp-status'+(cls?' '+cls:''); st.innerHTML=t; } };
+  const f=(input.files||[])[0]; if(!f) return;
+  if(nm) nm.textContent=f.name; if(lbl) lbl.className='imp-card loading';
+  try{
+    msg('⏳ Lendo '+_pwkEsc(f.name)+'…');
+    if(typeof loadXLSX==='function') await loadXLSX();
+    const wb=XLSX.read(await f.arrayBuffer(),{type:'array'}); let ok=null;
+    for(const sn of wb.SheetNames){ const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:false,defval:''}); const r=_pwkLerPlanilha(rows,f.name); if(r&&r.tipo==='map'){ ok=r; break; } }
+    if(!ok||!ok.rows.length) throw new Error('Não reconheci o Mapeamento de Produto. Esperado: colunas Código, Referência, Produto, Setor, Posição, Mínimo, Máximo, Usuário, Data/Hora.');
+    const outra=loja==='LL'?'LT':'LL', nOutra=ok.rows.filter(r=>String(r.referencia).startsWith(outra)).length;
+    if(nOutra>ok.rows.length/2) throw new Error('Este arquivo parece ser da filial '+outra+' (as referências começam com '+outra+'). Use o botão da '+outra+'.');
+    const rows=ok.rows.map(r=>({...r,loja}));
+    msg('📤 Substituindo o mapeamento anterior da '+loja+'…');
+    const {error:eDel}=await _sb.from('wms_pos_mapa').delete().eq('loja',loja); if(eDel) throw new Error((eDel.code==='42501'||/policy|permission/i.test(eDel.message)?'Seu nível de acesso não permite importar. ':'')+eDel.message);
+    for(let i=0;i<rows.length;i+=1000){ msg(`📤 ${Math.min(i+1000,rows.length).toLocaleString('pt-BR')} de ${rows.length.toLocaleString('pt-BR')} linhas…`);
+      const {error}=await _sb.from('wms_pos_mapa').insert(rows.slice(i,i+1000)); if(error) throw new Error(error.message); }
+    window._PWMS=null; window._pwmsLoad=null;
+    if(lbl) lbl.className='imp-card done';
+    registrarImport('pwms_mapa',loja,f.name,rows.length);
+    msg(`✅ Mapeamento da ${loja}: <b>${rows.length.toLocaleString('pt-BR')}</b> linhas importadas. A coluna <b>Mapeamento</b> já aparece em Estoque → Estoque ERP × WMS.`,'ok');
+    reiniciarEstoqueE();
+  }catch(e){ console.error('[mapeamento WMS]',e); if(lbl) lbl.className='imp-card'; msg('❌ '+_pwkEsc(e.message||String(e)),'err'); }
+  finally{ input.value=''; }
+}
 // carrega as 3 tabelas (paginado) — cache por sessão
 function carregarPosWms(){
   if(window._PWMS) return Promise.resolve(window._PWMS);
@@ -5548,8 +5608,18 @@ async function carregarSaldoWms(){
     E.forEach(r=>lojas.add(r.loja));
     Object.keys(soEw).forEach(l=>{ fonte[l]='Estoque Posição + '+soEw[l]+' iten'+(soEw[l]>1?'s':'')+' só do Estoque WMS'; });
   }catch(e){ console.warn('[saldo WMS: estoque WMS]',e); }
-  window._SW={map,lojas,fonte,quando}; return window._SW;
+  // Mapeamento de Produto: posição onde cada produto foi mapeado (código R+P+N+A juntos → convertido pelo cadastro de posições)
+  const mapa=new Map();
+  try{ const P=await carregarPosWms(), cv=new Map();
+    P.cad.forEach(c=>{ const k=c.loja+'|'+String(c.conc); const lb=[c.rua,c.predio,c.nivel,c.apto].join('-'); const a=cv.get(k)||[]; if(!a.includes(lb)) a.push(lb); cv.set(k,a); });
+    P.map.forEach(r=>{ const k=_swKey(r.loja,r.referencia), o=mapa.get(k)||{pos:[],min:null,max:null,setor:''};
+      const lb=(cv.get(r.loja+'|'+String(r.posicao)))?cv.get(r.loja+'|'+String(r.posicao)).join(' ou '):String(r.posicao);
+      if(!o.pos.includes(lb)) o.pos.push(lb); if(r.minimo!=null) o.min=Math.max(o.min??0,Number(r.minimo)); if(r.maximo!=null) o.max=Math.max(o.max??0,Number(r.maximo)); if(r.setor&&!o.setor) o.setor=r.setor; mapa.set(k,o); });
+  }catch(e){ console.warn('[mapeamento WMS]',e); }
+  window._SW={map,lojas,fonte,quando,mapa}; return window._SW;
 }
+// posição de mapeamento do produto (importada em "Mapeamento do produto")
+function mapaDe(lj,ref){ const SW=window._SW, o=SW&&SW.mapa&&SW.mapa.get(_swKey(lj,ref)); return o?{txt:o.pos.join(', '),min:o.min,max:o.max,setor:o.setor}:{txt:'',min:null,max:null,setor:''}; }
 // situação de um item: lj, ref (Cód. Danfe), saldo do ERP
 function wmsDe(lj,ref,erpS){
   const SW=window._SW; if(!SW||!SW.lojas.has(lj)) return {tem:false,q:null,st:'',pos:'',cw:'',ew:false};
