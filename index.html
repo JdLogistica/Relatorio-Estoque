@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261215-1650">
+<meta name="version" content="20261216-1557">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1026,30 +1026,30 @@ table th.r button,table th[style*="text-align:right"] button{justify-content:cen
         </div>
         <div id="imp-prodwms-status" class="imp-status" style="display:none"></div>
       </div>
-      <!-- Movimentações WMS (PDF: Extrato do produto - analítico) -->
+      <!-- Movimentações WMS (PDF ou Excel: Extrato do produto - analítico) -->
       <div id="imp-mov-upload-area">
         <div style="margin-top:.9rem;margin-bottom:.35rem;display:flex;align-items:center;gap:.5rem;flex-wrap:wrap">
           <span style="font-size:.8rem;color:var(--mu);font-weight:700;text-transform:uppercase;letter-spacing:.04em">Movimentações WMS</span>
-          <span style="font-size:.7rem;color:var(--mu);background:var(--s2);border:1px solid var(--bd);border-radius:4px;padding:.1rem .4rem">PDF "Extrato do produto – analítico" · substitui as movimentações do mesmo período da filial</span>
+          <span style="font-size:.7rem;color:var(--mu);background:var(--s2);border:1px solid var(--bd);border-radius:4px;padding:.1rem .4rem">PDF ou Excel "Extrato do produto – analítico" · substitui as movimentações do mesmo período da filial</span>
         </div>
         <div class="imp-cards">
           <label class="imp-card" id="lbl-mov-lt">
-            <input type="file" id="imp-mov-lt" accept="application/pdf,.pdf" onchange="importarMov(this,'LT')">
+            <input type="file" id="imp-mov-lt" accept="application/pdf,.pdf,.xlsx,.xls,.csv" onchange="importarMov(this,'LT')">
             <div class="imp-card-left">
               <span class="imp-card-icon">🔄</span>
               <div>
-                <strong>Movimentações LT</strong>
+                <strong>Movimentações WMS LT</strong>
                 <small id="nm-mov-lt">Nenhum arquivo selecionado</small>
               </div>
             </div>
             <span class="imp-card-btn">Importar</span>
           </label>
           <label class="imp-card" id="lbl-mov-ll">
-            <input type="file" id="imp-mov-ll" accept="application/pdf,.pdf" onchange="importarMov(this,'LL')">
+            <input type="file" id="imp-mov-ll" accept="application/pdf,.pdf,.xlsx,.xls,.csv" onchange="importarMov(this,'LL')">
             <div class="imp-card-left">
               <span class="imp-card-icon">🔄</span>
               <div>
-                <strong>Movimentações LL</strong>
+                <strong>Movimentações WMS LL</strong>
                 <small id="nm-mov-ll">Nenhum arquivo selecionado</small>
               </div>
             </div>
@@ -2246,7 +2246,7 @@ async function checkEdit(){ if(_ACC.ok) return _ACC.nivel==='editar'||_ACC.nivel
 async function checkImport(){ if(_ACC.ok) return _ACC.nivel==='importar'; return checkAdmin(); }
 
 // ── Última atualização de cada importação (tabela import_log) ──
-const IMP_FONTES=[['pedidos','Pedidos',1],['itens','Itens dos pedidos',1],['estoque','Estoque ERP',1],['neg','Estoque negativo',1],['compras','Compras (pedidos de compra)',1],['ewms','Estoque WMS',1],['pwms','Posições WMS · Estoque Posição',1],['pwms_mapa','Posições WMS · Mapeamento',1],['pwms_cad','Posições WMS · Cadastro de posições',1],['mov','Movimentações WMS (PDF)',1],['moverp','Movimentações ERP (Excel)',1],['prodwms','Produtividade WMS',0],['erica','Relatório ERICA',0]];
+const IMP_FONTES=[['pedidos','Pedidos',1],['itens','Itens dos pedidos',1],['estoque','Estoque ERP',1],['neg','Estoque negativo',1],['compras','Compras (pedidos de compra)',1],['ewms','Estoque WMS',1],['pwms','Posições WMS · Estoque Posição',1],['pwms_mapa','Posições WMS · Mapeamento',1],['pwms_cad','Posições WMS · Cadastro de posições',1],['mov','Movimentações WMS (PDF ou Excel)',1],['moverp','Movimentações ERP (Excel)',1],['prodwms','Produtividade WMS',0],['erica','Relatório ERICA',0]];
 const IMP_CARDS={'lbl-lt':['pedidos','LT'],'lbl-ll':['pedidos','LL'],'lbl-itens-lt':['itens','LT'],'lbl-itens-ll':['itens','LL'],'lbl-estoque-lt':['estoque','LT'],'lbl-estoque-ll':['estoque','LL'],'lbl-neg-lt':['neg','LT'],'lbl-neg-ll':['neg','LL'],'lbl-compras-lt':['compras','LT'],'lbl-compras-ll':['compras','LL'],'lbl-ewms-lt':['ewms','LT'],'lbl-ewms-ll':['ewms','LL'],'lbl-erica':['erica',''],'lbl-prodwms-pasta':['prodwms',''],'lbl-prodwms-arqs':['prodwms',''],'lbl-pwms':['pwms','*'],'lbl-pwms-arq':['pwms','*'],'lbl-mov-lt':['mov','LT'],'lbl-mov-ll':['mov','LL'],'lbl-moverp-lt':['moverp','LT'],'lbl-moverp-ll':['moverp','LL'],'lbl-mapa-lt':['pwms_mapa','LT'],'lbl-mapa-ll':['pwms_mapa','LL']};
 function _impFmt(t){ if(!t) return ''; const d=new Date(t); if(isNaN(d)) return ''; return d.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}).replace(',',''); }
 function _impAgo(t){ const m=Math.round((Date.now()-new Date(t))/60000); if(!(m>=0)) return ''; if(m<2) return 'agora'; if(m<60) return 'há '+m+' min'; const h=Math.round(m/60); if(h<48) return 'há '+h+' h'; return 'há '+Math.round(h/24)+' dias'; }
@@ -9599,6 +9599,45 @@ window.bootG=async function(){
   for(let p=1;p<=pdf.numPages;p++){ const pg=await pdf.getPage(p), tc=await pg.getTextContent(); itensEmLinhas(tc.items).forEach(l=>linhas.push(l)); if(p%10===0||p===pdf.numPages) prog(p,pdf.numPages); pg.cleanup(); }
   return lerLinhas(linhas);
  }
+
+ // ---------- leitura do Excel do WMS (mesmo relatório "Extrato do produto – analítico", exportado em .xls/.xlsx) ----------
+ async function lerExcelWms(file,prog){
+  if(typeof loadXLSX==='function') await loadXLSX();
+  const wb=XLSX.read(await file.arrayBuffer(),{type:'array'}); let melhor=null;
+  const nrm=x=>String(x??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  for(const sn of wb.SheetNames){
+   const ws=wb.Sheets[sn], raw=XLSX.utils.sheet_to_json(ws,{header:1,defval:null,raw:true}); if(!raw.length) continue;
+   if(prog) prog('Lendo a planilha "'+sn+'" ('+raw.length.toLocaleString('pt-BR')+' linhas)…');
+   const st={loja:'',ini:null,fim:null,estoque:''};
+   const lojaDe=e=>{ const u=e.toUpperCase(); return /\bLL\b/.test(u)?'LL':/\bLT\b|LOJ[AÃ]O/.test(u)?'LT':''; };
+   const txtLinha=r=>(r||[]).filter(v=>v!=null&&v!=='').map(v=>String(v)).join(' ').replace(/\s+/g,' ').trim();
+   raw.slice(0,60).forEach(r=>{ const s=txtLinha(r), m=s.match(/Per[ií]odo:\s*(\d{2}\/\d{2}\/\d{4})\s*at[eé]\s*(\d{2}\/\d{2}\/\d{4})/i); if(m){ st.ini=dIso(m[1]); st.fim=dIso(m[2]); }
+    const e=s.match(/Estoque:\s*(.+)$/i); if(e&&!st.loja){ st.estoque=e[1].trim(); st.loja=lojaDe(st.estoque); } });
+   // 1) colunas pelos nomes do cabeçalho
+   let hi=-1,H=[]; for(let i=0;i<Math.min(80,raw.length);i++){ const h=(raw[i]||[]).map(nrm); if(h.includes('data')&&(h.includes('entrada')||h.includes('entradas'))&&(h.includes('saida')||h.includes('saidas'))){ hi=i; H=h; break; } }
+   if(hi>=0){
+    const ix=(...n)=>{ for(const k of n){ const i=H.indexOf(k); if(i>=0) return i; } return -1; };
+    const C={dt:ix('data'),hi:ix('historico','descricao','movimento','descricaodomovimento','operacao','descricaodaoperacao'),doc:ix('documento','doc','numerodocumento','nrdocumento','ndocumento'),tp:ix('tipo','tipodocumento','tipodeoperacao','tipooperacao'),pos:ix('posicao','endereco'),eti:ix('etiqueta'),usr:ix('usuario'),lote:ix('lote','lotevalidade','lotevalid'),en:ix('entrada','entradas'),sa:ix('saida','saidas'),sl:ix('saldo','saldofinal','saldoatual'),
+     rf:ix('referencia'),cd:ix('codigo','codigoproduto'),pr:ix('produto','descricaodoproduto')};
+    const out=[],ign=[]; let cod='',ref='',desc='';
+    for(let i=0;i<raw.length;i++){ const r=raw[i]||[]; if(i===hi) continue;
+     const tl=txtLinha(r), tm=tl.match(TITRX); if(tm&&!/^\d{2}\//.test(tl)&&_dtIso(r[C.dt])==null){ cod=tm[1].toUpperCase(); ref=tm[2]; desc=tm[3].trim(); continue; }
+     const d=_dtIso(r[C.dt]); if(!d) continue;
+     let cp=cod, rf=ref, ds=desc;
+     if(!cp){ const a=_tx(C.rf>=0?r[C.rf]:''), b=_tx(C.cd>=0?r[C.cd]:''); cp=/^L[LT]\d/i.test(a)?a.toUpperCase():(b||a); rf=/^L[LT]\d/i.test(a)?b:a; ds=_tx(C.pr>=0?r[C.pr]:desc); }
+     if(!cp){ ign.push(tl); continue; }
+     const tp=_tx(C.tp>=0?r[C.tp]:''), his=_tx(C.hi>=0?r[C.hi]:'');
+     out.push({cod_produto:cp,referencia:rf,descricao:ds,data:d,historico:his||tp,documento:_tx(C.doc>=0?r[C.doc]:''),doc_tipo:tp,posicao:_tx(C.pos>=0?r[C.pos]:''),etiqueta:_tx(C.eti>=0?r[C.eti]:''),usuario:_tx(C.usr>=0?r[C.usr]:''),lote:_tx(C.lote>=0?r[C.lote]:''),entrada:_nm(r[C.en]),saida:_nm(r[C.sa]),saldo:C.sl>=0?_nm(r[C.sl]):0}); }
+    if(out.length&&(!melhor||out.length>melhor.rows.length)) melhor={rows:out,ign,loja:st.loja,ini:st.ini,fim:st.fim,estoque:st.estoque};
+    continue;
+   }
+   // 2) sem cabeçalho reconhecido: trata cada linha como o texto do PDF
+   const rawT=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false});
+   const linhas=rawT.map(r=>{ const c=(r||[]).map(v=>String(v??'').trim()).filter(Boolean); let k=0; for(let j=c.length-1;j>=0&&k<3;j--,k++){ if(/^-?[\d.]*\d$/.test(c[j])&&!c[j].includes(',')) c[j]+=',00'; } return c; });
+   const r2=lerLinhas(linhas); if(r2.rows.length&&(!melhor||r2.rows.length>melhor.rows.length)) melhor=r2;
+  }
+  return melhor||{rows:[],ign:[],loja:'',ini:null,fim:null,estoque:''};
+ }
  window._movLerLinhas=lerLinhas; // para testes
 
  // ---------- importação (cartões "Movimentações LT/LL" da lista de importações da tela inicial) ----------
@@ -9610,9 +9649,10 @@ window.bootG=async function(){
   try{
    if(!(await checkImport())) throw new Error('Seu nível de acesso não permite importar.');
    msg('📖 Lendo '+file.name+'…');
-   const r=await lerPdf(file,(p,n)=>msg('📖 Lendo o PDF… página '+p+' de '+n+' ('+Math.round(p/n*100)+'%)'));
-   if(!r.rows.length) throw new Error('Não encontrei movimentações nesse PDF.'+(r.ign.length?' Exemplo de linha que não entendi: '+r.ign[0]:''));
-   if(r.loja&&r.loja!==loja) throw new Error('Este PDF é do estoque da '+r.loja+' ("'+r.estoque+'") e você usou o cartão da '+loja+'.');
+   const ehExcel=/\.(xlsx?|xlsm|csv)$/i.test(file.name);
+   const r=ehExcel?await lerExcelWms(file,t=>msg('📖 '+t)):await lerPdf(file,(p,n)=>msg('📖 Lendo o PDF… página '+p+' de '+n+' ('+Math.round(p/n*100)+'%)'));
+   if(!r.rows.length) throw new Error('Não encontrei movimentações nesse '+(ehExcel?'arquivo':'PDF')+'.'+(r.ign.length?' Exemplo de linha que não entendi: '+r.ign[0]:''));
+   if(r.loja&&r.loja!==loja) throw new Error('Este arquivo é do estoque da '+r.loja+' ("'+r.estoque+'") e você usou o cartão da '+loja+'.');
    const datas=r.rows.map(x=>x.data).sort(), ini=r.ini&&r.ini<datas[0]?r.ini:datas[0], fim=r.fim&&r.fim>datas[datas.length-1]?r.fim:datas[datas.length-1];
    msg('🧹 Substituindo as movimentações da '+loja+' de '+fd(ini)+' a '+fd(fim)+'…');
    const {error:de}=await _sb.from('wms_mov').delete().eq('loja',loja).gte('data',ini).lte('data',fim);
