@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261217-1238">
+<meta name="version" content="20261217-1252">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -3393,6 +3393,8 @@ sp:{n:'Estoque ERP × WMS',rows:unificarEstoque(D),s:['c','cp','r','cw','d','m',
   ['wp','Posição WMS','',r=>r.hasW?esc(r.wp):'<span class="mu">—</span>'],
   ['q','Saldo WMS','r',r=>r.hasW?N(r.q):'<span class="mu">—</span>'],
   ['mp','Mapeamento','',r=>ctn(r,r.mp?`<span title="Posição onde o produto foi mapeado no WMS${r.mmin!=null||r.mmax!=null?' · mín '+(r.mmin??'—')+' / máx '+(r.mmax??'—'):''}">${esc(r.mp)}</span>`:'<span class="mu">—</span>')],
+  ['tl','Total ERP','r',r=>r._n?`<b>${N(r.tl)}</b>`:''],
+  ['tq','Total WMS','r',r=>r._n?(r.dvg==='Sem dados do WMS'?'<span class="mu">—</span>':`<b>${N(r.tq)}</b>`):''],
   ['wx','Situação','',r=>r._n?`<span class="bd ${_wxCor(r.wx)}" style="font-size:.66rem">${r.wx===WX[0]?'igual':r.wx===WX[4]?'só WMS':r.wx===WX[3]?'só ERP':r.wx==='Sem dados do WMS'?'sem WMS':r.wx===WX[1]?'WMS maior':'WMS menor'}</span>`:''],
   ['dif','Dif. (pç)','r',r=>r.dif==null||!r.dif?'<span class="mu">—</span>':`<b style="color:${r.dif>0?'var(--y)':'var(--bad)'}">${r.dif>0?'+':''}${N(r.dif)}</b>`],
   ['cu','Custo un.','r',r=>r._soWms?'<span class="mu">—</span>':BRL(r.cu)],
