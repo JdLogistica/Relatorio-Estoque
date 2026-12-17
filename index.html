@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261217-1054">
+<meta name="version" content="20261217-1121">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -3390,7 +3390,7 @@ const _gfM=k=>{const v=GF[k];let c=_gfC[k];if(!c||c.v!==v)c=_gfC[k]={v,m:_mtM(v)
 const _gfL=()=>{const v=GF.loc;let c=_gfC.loc;if(!c||c.v!==v)c=_gfC.loc={v,m:_mtP(v,x=>String(x??'').toUpperCase().trim())};return c.m};
 function gfPass(r,kind,...ex){
  const on=k=>GF[k]&&!ex.includes(k), low=v=>String(v??'').toLowerCase();
- if(on('cod')){const cs=kind==='dv'?[r.p]:kind==='inv'?[r.c,r.r,String(r.p||'').split(' ')[0]]:[r.c,r.r,r.cw];if(!_gfM('cod')(cs))return false}
+ if(on('cod')){const cs=kind==='dv'?[r.p]:kind==='inv'?[r.c,r.r,String(r.p||'').split(' ')[0]]:[r.c,r.r,r.cw,r.cp];if(!_gfM('cod')(cs))return false}
  if(on('desc')){if(!_gfM('desc')(kind==='inv'?r.p:r.d))return false}
  if(on('m')&&kind!=='inv'&&!_mv(GF.m,r.m||''))return false;
  if(on('dp')&&kind==='dv'&&!String(r.dia||'').startsWith(GF.dp))return false;
@@ -3788,7 +3788,7 @@ function overview(){
 window._rerenderE=()=>go(cur);
 // opções do autocompletar (Estoque): respeitam a filial escolhida
 { const _base=()=>((window._DFULL&&(window._DFULL.sp_all||window._DFULL.sp))||D.sp_all||D.sp||[]).filter(r=>!GF.lj||r.lj===GF.lj);
-  window._acProv['gf-cod']=()=>{ const o=[]; _base().forEach(r=>{ o.push({v:r.c,s:(r.d||'')+(r.m?' · '+r.m:'')}); if(r.r&&r.r!==r.c) o.push({v:r.r,s:'Cód. Danfe · '+(r.d||'')}); if(r.cw) o.push({v:r.cw,s:'Cód. WMS · '+(r.d||'')}); }); (D.wmsOnly||[]).forEach(r=>{ if(!GF.lj||r.lj===GF.lj) o.push({v:r.r,s:'só no WMS · '+(r.d||'')}); }); return o; };
+  window._acProv['gf-cod']=()=>{ const o=[]; _base().forEach(r=>{ o.push({v:r.c,s:(r.d||'')+(r.m?' · '+r.m:'')}); if(r.r&&r.r!==r.c) o.push({v:r.r,s:'Cód. Danfe · '+(r.d||'')}); if(r.cw) o.push({v:r.cw,s:'Cód. WMS · '+(r.d||'')}); }); (D.wmsOnly||[]).forEach(r=>{ if(!GF.lj||r.lj===GF.lj) o.push({v:r.r,s:'só no WMS · '+(r.d||'')}); if(r.cp&&(!GF.lj||r.lj===GF.lj)) o.push({v:r.cp,s:'Principal deduzido · só no WMS · '+(r.d||'')}); }); return o; };
   window._acProv['gf-desc']=()=>{ const m=new Map(); _base().forEach(r=>{ if(r.d) m.set(r.d,(m.get(r.d)||0)+1); }); return [...m].map(([d,n])=>({v:d,s:n>1?n+' itens':''})); };
   window._acProv['gf-loc']=()=>{ const m=new Map(); _base().forEach(r=>{ if(r.l) m.set(r.l,(m.get(r.l)||0)+1); }); return [...m].map(([l,n])=>({v:l,s:n+' item(ns)'})); };
   window._acProv['tb-q']=()=>{ const t=TB[cur]; if(!t) return []; const o=[], ds=new Map(), ms=new Map(); t.rows.forEach(r=>{ if(r.c) o.push({v:String(r.c).replace('(WMS) ',''),s:(r.d||r.p||'')+(r.m?' · '+r.m:'')}); if(r.r&&r.r!==r.c) o.push({v:r.r,s:'Cód. Danfe · '+(r.d||'')}); if(r.cw) o.push({v:r.cw,s:'Cód. WMS · '+(r.d||'')}); if(r.d) ds.set(r.d,(ds.get(r.d)||0)+1); if(r.m) ms.set(r.m,(ms.get(r.m)||0)+1); });
