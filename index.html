@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261217-1234">
+<meta name="version" content="20261217-1238">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -272,7 +272,6 @@ tr.ped-row{cursor:pointer}tr.ped-row:hover td{background:color-mix(in srgb,var(-
 .usr-f{display:flex;flex-wrap:wrap;gap:.6rem;align-items:flex-end;margin-bottom:.8rem}.usr-f label{display:flex;flex-direction:column;gap:.2rem;font-size:.72rem;color:var(--mu);font-weight:600}.usr-f label.usr-ck{flex-direction:row;align-items:center;gap:.35rem;font-size:.85rem;color:var(--tx);padding-bottom:.5rem}.usr-f input:not([type=checkbox]),.usr-f select,#usr-ov td input:not([type=checkbox]),#usr-ov td select{background:var(--s2,#1c1c1c);color:var(--tx);border:1px solid var(--ln);border-radius:6px;padding:.4rem .55rem;font:inherit;font-size:.85rem}#usr-ov td.c,#usr-ov th.c{text-align:center}
 .ped-ov{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:2rem 1rem;overflow-y:auto}
 .ped-ov[hidden]{display:none}
-.tw-st tfoot td{position:sticky;bottom:0;z-index:2;background:var(--s2,#1c1c1c);border-top:2px solid var(--y);font-weight:800;white-space:nowrap}
 .it-row{cursor:pointer}.it-row:hover td{background:var(--s2,rgba(255,255,255,.06))}
 #it-tabs .bt.on{background:var(--y);color:#111;font-weight:700}
 .ped-box{background:var(--bg,#111);color:var(--tx);border:1px solid var(--ln);border-top:4px solid var(--y);border-radius:var(--r,10px);width:min(1500px,100%);padding:1.1rem 1.25rem;box-shadow:0 20px 60px rgba(0,0,0,.5)}
@@ -3711,15 +3710,7 @@ function tableHtml(rs){
   return`<th class="${a||''}" data-s="${key}" aria-sort="${on?(s.so[1]>0?'ascending':'descending'):'none'}"><button type="button">${l}<span>${on?(s.so[1]>0?'▲':'▼'):''}</span></button></th>`}).join('');
  const pgRows=rs.slice(from,from+P), cli=(cur==='sp'||cur==='sl'); window._itPg=pgRows;
  const body=pgRows.map((r,i)=>(cli&&r.lj&&r.r?`<tr class="it-row" data-i="${i}" title="Clique para ver os pedidos e as movimentações deste item">`:'<tr>')+t.col.map(([k,l,a,f])=>`<td class="${a||''}">${f?f(r):esc(r[k])}</td>`).join('')+'</tr>').join('');
- let foot='';
- if(cur==='sp'&&rs.length){ // linha de total de TODAS as linhas filtradas (não só da página): confere com os KPIs e com o Excel
-  const T={s:sum(rs,'s'),q:sum(rs,'q'),ve:sum(rs,'ve'),vw:sum(rs,'vw')}; T.dif=T.q-T.s; const nI=new Set(rs.map(r=>r._k)).size;
-  foot='<tfoot><tr class="tt-row">'+t.col.map(([k,l,a])=>{ let v='';
-   if(k==='lj') v='TOTAL'; else if(k==='d') v=N(nI)+' itens · '+N(rs.length)+' linhas';
-   else if(k==='s'||k==='q') v=N(T[k]); else if(k==='ve'||k==='vw') v=BRL(T[k]);
-   else if(k==='dif') v=T.dif?`<span style="color:${T.dif>0?'var(--y)':'var(--bad)'}">${T.dif>0?'+':''}${N(T.dif)}</span>`:'0';
-   return `<td class="${a||''}">${v}</td>`; }).join('')+'</tr></tfoot>'; }
- return`<div class="tw${cur==='sp'?' tw-st':''}"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody>${foot}</table></div>`+
+ return`<div class="tw${cur==='sp'?' tw-st':''}"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`+
   (rs.length?'':'<p class="emp">Nenhum item com esses filtros. Use “Limpar filtros” para voltar à lista completa.</p>')+
   `<div class="pg"><span>${rs.length?`${N(from+1)}–${N(Math.min(from+P,rs.length))} de ${N(rs.length)}`:'0 itens'}</span><div><button class="bt" data-pg="-1" ${s.pg<1?'disabled':''}>Anterior</button><button class="bt" data-pg="1" ${s.pg>=pages-1?'disabled':''}>Próxima</button></div></div>`;
 }
@@ -5182,9 +5173,7 @@ document.addEventListener('click',e=>{
    const nb=v=>v==null||v===''?'':v, dec=v=>String(Number(v||0).toFixed(2)).replace('.',',');
    const H=['Filial','Cód. principal','Cód. Danfe','Cód. WMS','Descrição','Marca','Endereço WMS','Rua','Prédio','Nível','Apto','Qtd no endereço (WMS)','Mapeamento WMS (posição)','Mín. mapeado','Máx. mapeado','Locação ERP','Saldo ERP (na locação)','Saldo ERP total','Saldo WMS total','Situação','Dif. do item (pç)','Custo un.','Valor ERP','Valor WMS','Principal deduzido (item só no WMS)'];
    const L=rs.map(r=>[r.lj,r._soWms?(r.cp||''):r.c,r.r,r.cw,r.d,r.m,r.hasW?(r.wp==='Sem endereço'?'(sem endereço)':r.wp):'',r.hasW?r.rn:'',r.hasW?r.pn:'',r.hasW?r.nn:'',r.hasW?r.an:'',r.hasW?r.q:'',r.mp,r.mmin,r.mmax,r.hasE?r.l:'',r.hasE?r.s:'',r.tl,r.tq,r.wx,r.dvg==='Sem dados do WMS'?'':r.tq-r.tl,r._soWms?'':dec(r.cu),r.hasE&&!r._soWms?dec(r.ve):'',r.hasW&&!r._soWms?dec(r.vw):'',r._soWms&&r.cp?'sim':''].map(nb));
-   const sE=rs.reduce((a,r)=>a+(r.hasE?+r.s||0:0),0), sQ=rs.reduce((a,r)=>a+(r.hasW?+r.q||0:0),0), tr=H.map(()=>'');
-   tr[0]='TOTAL'; tr[4]=new Set(rs.map(r=>r._k)).size+' itens · '+rs.length+' linhas'; tr[H.indexOf('Qtd no endereço (WMS)')]=sQ; tr[H.indexOf('Saldo ERP (na locação)')]=sE; tr[H.indexOf('Dif. do item (pç)')]=sQ-sE;
-   csv=[H.map(q).join(';'),...L.map(l=>l.map(q).join(';')),tr.map(q).join(';')].join('\r\n'); }
+   csv=[H.map(q).join(';'),...L.map(l=>l.map(q).join(';'))].join('\r\n'); }
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download=`lojao-${cur}.csv`;a.click();return URL.revokeObjectURL(a.href)}
  // theme handled globally
 });
