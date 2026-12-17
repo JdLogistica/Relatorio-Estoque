@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261217-1121">
+<meta name="version" content="20261217-1227">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -272,6 +272,8 @@ tr.ped-row{cursor:pointer}tr.ped-row:hover td{background:color-mix(in srgb,var(-
 .usr-f{display:flex;flex-wrap:wrap;gap:.6rem;align-items:flex-end;margin-bottom:.8rem}.usr-f label{display:flex;flex-direction:column;gap:.2rem;font-size:.72rem;color:var(--mu);font-weight:600}.usr-f label.usr-ck{flex-direction:row;align-items:center;gap:.35rem;font-size:.85rem;color:var(--tx);padding-bottom:.5rem}.usr-f input:not([type=checkbox]),.usr-f select,#usr-ov td input:not([type=checkbox]),#usr-ov td select{background:var(--s2,#1c1c1c);color:var(--tx);border:1px solid var(--ln);border-radius:6px;padding:.4rem .55rem;font:inherit;font-size:.85rem}#usr-ov td.c,#usr-ov th.c{text-align:center}
 .ped-ov{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:2rem 1rem;overflow-y:auto}
 .ped-ov[hidden]{display:none}
+.it-row{cursor:pointer}.it-row:hover td{background:var(--s2,rgba(255,255,255,.06))}
+#it-tabs .bt.on{background:var(--y);color:#111;font-weight:700}
 .ped-box{background:var(--bg,#111);color:var(--tx);border:1px solid var(--ln);border-top:4px solid var(--y);border-radius:var(--r,10px);width:min(1500px,100%);padding:1.1rem 1.25rem;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 .ped-hd{display:flex;justify-content:space-between;gap:1rem;align-items:flex-start}
 .ped-hd h2{margin:0;font-size:1.35rem;font-style:italic}.ped-hd p{margin:.25rem 0 0;color:var(--mu);font-size:.85rem}
@@ -1442,6 +1444,68 @@ function _etapasPedido(p){
     ]
   };
 }
+
+// ═════════ Estoque: clicar num item abre os pedidos, as movimentações do WMS e as do ERP daquele item ═════════
+async function abrirItemE(r){
+  const lj=r.lj, dan=String(r.r||'').trim(), pr=String((r._soWms?r.cp:r.c)||'').trim(), bk=x=>String(x||'').replace(/\s+\d+$/,'').trim().toUpperCase(), mk=r.m&&r.m!=='Sem marca'?bk(r.m):'';
+  const nzp=c=>{ const t=String(c??'').trim().toUpperCase(); return /^0+\d{9,}$/.test(t)?t.replace(/^0+/,''):t; };
+  const esc=_escP, N0=v=>Number(v||0).toLocaleString('pt-BR',{maximumFractionDigits:3}), dt=d=>d?String(d).slice(0,10).split('-').reverse().join('/'):'—';
+  let ov=document.getElementById('item-ov');
+  if(!ov){ ov=document.createElement('div'); ov.id='item-ov'; ov.className='ped-ov'; ov.addEventListener('click',e=>{ if(e.target===ov||e.target.closest('[data-iclose]')) ov.hidden=true; });
+    document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!ov.hidden&&!(document.getElementById('ped-ov')&&!document.getElementById('ped-ov').hidden)) ov.hidden=true; }); document.body.appendChild(ov); }
+  const abas=[]; if(temTela('p')) abas.push(['ped','🧾 Pedidos']); if(temTela('mov')){ abas.push(['wms','📦 Movimentações WMS']); abas.push(['erp','🔄 Movimentações ERP']); }
+  const D={}, ST={tab:abas.length?abas[0][0]:'',marca:!!mk};
+  const chip=(l,v)=>`<div class="k"><span>${l}</span><b>${v}</b></div>`;
+  ov.hidden=false;
+  ov.innerHTML=`<div class="ped-box" role="dialog" aria-modal="true" aria-label="Item ${esc(dan)}">
+   <div class="ped-hd"><div><h2>${esc(pr||dan)} <span class="bd ${lj==='LT'?'ok':'bl2c'}">${esc(lj)}</span></h2>
+    <p>${esc(r.d||'')}${r.m&&r.m!=='Sem marca'?' · <b>'+esc(r.m)+'</b>':''} · Cód. Danfe <b>${esc(dan)}</b>${r.cw?' · Cód. WMS <b>'+esc(r.cw)+'</b>':''}${r._soWms&&r.cp?' · <i>principal deduzido pela descrição</i>':''}</p></div>
+    <button class="bt" type="button" data-iclose>✕ Fechar</button></div>
+   <div class="kp ped-kp">${chip('Saldo ERP',r.tl!=null?N0(r.tl):N0(r.s))}${chip('Saldo WMS',r.tq!=null?N0(r.tq):(r.wq!=null?N0(r.wq):'—'))}${chip('Posição WMS',esc(r.wp||'—'))}${chip('Mapeamento',esc(r.mp||'—'))}${chip('Locação ERP',esc(r.l||'—'))}</div>
+   <div id="it-tabs" style="display:flex;gap:.4rem;flex-wrap:wrap;margin:.8rem 0 .4rem"></div><div id="it-body"><p class="mu2" style="padding:1rem">Carregando…</p></div></div>`;
+  const tabs=ov.querySelector('#it-tabs'), body=ov.querySelector('#it-body');
+  const sel=a=>`<button type="button" class="bt${ST.tab===a[0]?' on':''}" data-it="${a[0]}">${a[1]}${D[a[0]]?' ('+D[a[0]].length+')':''}</button>`;
+  const pintaTabs=()=>{ tabs.innerHTML=abas.map(sel).join(''); };
+  const filtMarca=(L,f)=>ST.marca&&mk?L.filter(x=>bk(f(x))===mk):L;
+  const chk=(n)=>mk?`<label style="font-size:.82rem;display:inline-flex;gap:.35rem;align-items:center;margin:.2rem 0 .5rem"><input type="checkbox" data-imk ${ST.marca?'checked':''}> Só a marca <b>${esc(mk)}</b> <span class="mu2">(${n} registros)</span></label>`:'';
+  const th=(l,right)=>`<th${right?' style="text-align:right"':''}>${l}</th>`, td=(v,right)=>`<td${right?' style="text-align:right"':''}>${v}</td>`;
+  const pinta=()=>{
+    pintaTabs(); const t=ST.tab; if(!t){ body.innerHTML='<p class="mu2" style="padding:1rem">Seu acesso não inclui Pedidos nem Movimentações.</p>'; return; }
+    const L0=D[t]; if(L0===undefined){ body.innerHTML='<p class="mu2" style="padding:1rem">Carregando…</p>'; return; }
+    if(L0===null){ body.innerHTML=`<p style="color:var(--bad);padding:1rem">${esc(ST.err||'Erro ao carregar.')}</p>`; return; }
+    if(t==='ped'){
+      if(!pr){ body.innerHTML='<p class="mu2" style="padding:1rem">Item sem código principal — não dá para localizar os pedidos.</p>'; return; }
+      const L=filtMarca(L0,x=>x.marca), P=new Map(((_dP&&_dP.rows)||[]).filter(p=>p.loja===lj).map(p=>[String(p.id),p]));
+      const tq=L.reduce((a,x)=>a+(+x.qtde||0),0), tv=L.reduce((a,x)=>a+(+x.total||0),0);
+      body.innerHTML=chk(L0.length)+(L.length?`<div class="tw tw-st"><table class="ped-tb"><thead><tr>${th('Pedido')}${th('Emissão')}${th('Cliente')}${th('Situação')}${th('Cód. produto')}${th('Marca')}${th('Qtde',1)}${th('Saldo',1)}${th('Total',1)}${th('Entrega')}</tr></thead><tbody>`+
+        L.map(x=>{ const p=P.get(String(x.pedido_id))||{}; return `<tr class="ped-row" data-pid="${esc(x.pedido_id)}" data-pl="${esc(lj)}" style="cursor:pointer" title="Abrir o pedido">`+td('<b>'+esc(x.pedido_id)+'</b>')+td(dt(p.dia))+td(esc(p.cli||'—'))+td(esc(p.sit||'—'))+td('<span class="mono">'+esc(x.cod_produto||'—')+'</span>')+td(esc(x.marca||'—'))+td('<b>'+N0(x.qtde)+'</b>',1)+td(N0(x.saldo),1)+td(BRL_G(+x.total||0),1)+td(esc(x.entrega||'—'))+'</tr>'; }).join('')+
+        `</tbody></table></div><p class="mu2" style="margin:.5rem 0 0;font-size:.8rem">${L.length} linhas · ${N0(tq)} peças · total ${BRL_G(tv)} · clique num pedido para abri-lo</p>`:'<p class="mu2" style="padding:1rem">Nenhum pedido encontrado para este item.</p>');
+    } else {
+      const erp=t==='erp';
+      if(erp&&!pr){ body.innerHTML='<p class="mu2" style="padding:1rem">Item sem código principal — as movimentações do ERP são ligadas pelo principal.</p>'; return; }
+      const L=erp?filtMarca(L0,x=>x.marca):L0, te=L.reduce((a,x)=>a+(+x.entrada||0),0), ts=L.reduce((a,x)=>a+(+x.saida||0),0);
+      body.innerHTML=(erp?chk(L0.length):'')+(L.length?`<div class="tw tw-st"><table class="ped-tb"><thead><tr>${th('Data')}${th('Operação')}${th('Documento')}${erp?th('Cliente/Fornecedor')+th('Marca'):''}${th('Posição')}${th('Usuário')}${th('Entrada',1)}${th('Saída',1)}${th('Saldo',1)}</tr></thead><tbody>`+
+        L.map(x=>'<tr>'+td(dt(x.data))+td(esc(x.doc_tipo||x.historico||'—'))+td(esc(x.documento||'—'))+(erp?td(esc(x.cliente||'—'))+td(esc(x.marca||'—')):'')+td(esc(x.posicao||'—'))+td(esc(x.usuario||'—'))+td(+x.entrada?'<b>'+N0(x.entrada)+'</b>':'—',1)+td(+x.saida?'<b>'+N0(x.saida)+'</b>':'—',1)+td(x.saldo==null?'—':N0(x.saldo),1)+'</tr>').join('')+
+        `</tbody></table></div><p class="mu2" style="margin:.5rem 0 0;font-size:.8rem">${L.length} movimentações · entradas ${N0(te)} · saídas ${N0(ts)}</p>`:`<p class="mu2" style="padding:1rem">Nenhuma movimentação ${erp?'do ERP':'do WMS'} encontrada para este item${erp?'':' (confira se o extrato do WMS dessa filial foi importado)'}.</p>`);
+    }
+  };
+  const carrega=async t=>{
+    if(D[t]!==undefined||!t) return;
+    try{
+      let q;
+      if(t==='ped'){ if(!pr){ D[t]=[]; return; } q=_sb.from('itens_atuais').select('pedido_id,cod_produto,marca,qtde,saldo,total,entrega').eq('loja',lj).eq('principal',pr).order('pedido_id',{ascending:false}).limit(2000); }
+      else if(t==='wms'){ q=_sb.from('wms_mov').select('data,historico,documento,doc_tipo,posicao,usuario,entrada,saida,saldo').eq('loja',lj).eq('cod_produto',dan).order('data',{ascending:false}).order('id',{ascending:false}).limit(2000); }
+      else { if(!pr){ D[t]=[]; return; } q=_sb.from('erp_mov').select('data,historico,documento,doc_tipo,cliente,marca,posicao,usuario,entrada,saida,saldo').eq('loja',lj).eq('referencia',nzp(pr)).order('data',{ascending:false}).order('id',{ascending:false}).limit(2000); }
+      const {data,error}=await q; if(error) throw error; D[t]=data||[];
+    }catch(e){ D[t]=null; ST.err='Erro ao carregar: '+(e.message||e); }
+  };
+  ov.onclick=e=>{ if(e.target===ov||e.target.closest('[data-iclose]')){ ov.hidden=true; return; }
+    const b=e.target.closest('[data-it]'); if(b){ ST.tab=b.dataset.it; pinta(); carrega(ST.tab).then(pinta); return; } };
+  ov.onchange=e=>{ if(e.target.matches('[data-imk]')){ ST.marca=e.target.checked; pinta(); } };
+  pinta(); await carrega(ST.tab); pinta();
+  abas.filter(a=>a[0]!==ST.tab).forEach(a=>carrega(a[0]).then(()=>{ if(!ov.hidden) pintaTabs(); }));
+}
+document.addEventListener('click',e=>{ const tr=e.target.closest('tr.it-row'); if(!tr||e.target.closest('a,button,input')) return; const r=(window._itPg||[])[+tr.dataset.i]; if(r) abrirItemE(r); });
 async function abrirPedido(id,loja){
   const p=((_dP&&_dP.rows)||[]).find(r=>String(r.id)===String(id)&&r.loja===loja)||{id,loja};
   let ov=document.getElementById('ped-ov');
@@ -3644,7 +3708,8 @@ function tableHtml(rs){
  const pages=Math.max(1,Math.ceil(rs.length/P));s.pg=Math.min(s.pg,pages-1);const from=s.pg*P;
  const head=t.col.map(([k,l,a,f,sk])=>{const key=sk||k,on=s.so&&s.so[0]==key;
   return`<th class="${a||''}" data-s="${key}" aria-sort="${on?(s.so[1]>0?'ascending':'descending'):'none'}"><button type="button">${l}<span>${on?(s.so[1]>0?'▲':'▼'):''}</span></button></th>`}).join('');
- const body=rs.slice(from,from+P).map(r=>'<tr>'+t.col.map(([k,l,a,f])=>`<td class="${a||''}">${f?f(r):esc(r[k])}</td>`).join('')+'</tr>').join('');
+ const pgRows=rs.slice(from,from+P), cli=(cur==='sp'||cur==='sl'); window._itPg=pgRows;
+ const body=pgRows.map((r,i)=>(cli&&r.lj&&r.r?`<tr class="it-row" data-i="${i}" title="Clique para ver os pedidos e as movimentações deste item">`:'<tr>')+t.col.map(([k,l,a,f])=>`<td class="${a||''}">${f?f(r):esc(r[k])}</td>`).join('')+'</tr>').join('');
  return`<div class="tw${cur==='sp'?' tw-st':''}"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`+
   (rs.length?'':'<p class="emp">Nenhum item com esses filtros. Use “Limpar filtros” para voltar à lista completa.</p>')+
   `<div class="pg"><span>${rs.length?`${N(from+1)}–${N(Math.min(from+P,rs.length))} de ${N(rs.length)}`:'0 itens'}</span><div><button class="bt" data-pg="-1" ${s.pg<1?'disabled':''}>Anterior</button><button class="bt" data-pg="1" ${s.pg>=pages-1?'disabled':''}>Próxima</button></div></div>`;
