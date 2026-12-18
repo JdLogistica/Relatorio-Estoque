@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261217-1252">
+<meta name="version" content="20261218-1224">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1641,8 +1641,8 @@ async function prepararEstoqueE(D){
     D.sp_all = rows;
     D.sl = rows.filter(r=>r.s>0 && !r.l).map(r=>({c:r.c, r:r.r, lj:r.lj, d:r.d, m:r.m, s:r.s, w:r.w, cu:r.cu}));
     try{ await carregarSaldoWms();
-      rows.forEach(r=>{ const w=wmsDe(r.lj,r.r,r.s); r.wq=w.q; r.wx=w.tem?w.st:'Sem dados do WMS'; r.wp=w.pos; r.cw=w.cw; r.mp=mapaDe(r.lj,r.r).txt; });
-      D.sl.forEach(r=>{ const w=wmsDe(r.lj,r.r,r.s); r.wq=w.q; r.cw=w.cw; r.wp=w.pos; r.mp=mapaDe(r.lj,r.r).txt; });
+      rows.forEach(r=>{ const w=wmsDe(r.lj,r.r,r.s); r.wq=w.q; r.wx=w.tem?w.st:'Sem dados do WMS'; r.wp=w.pos; r.cw=w.cw; r.dw=w.dw; r.mp=mapaDe(r.lj,r.r).txt; });
+      D.sl.forEach(r=>{ const w=wmsDe(r.lj,r.r,r.s); r.wq=w.q; r.cw=w.cw; r.dw=w.dw; r.wp=w.pos; r.mp=mapaDe(r.lj,r.r).txt; });
       // itens só do WMS não têm marca no ERP: a descrição do WMS termina com a marca (ex.: "... RETRO GET", "... TECH PARTS");
       // procura essa marca entre as marcas já cadastradas no ERP (7 primeiras letras, como o ERP grava).
       const _mk=(()=>{ const B=new Map(); rows.forEach(r=>{ const b=String(r.m||'').replace(/\s+\d$/,'').trim().toUpperCase(); if(b.length>=3&&!/IMP|^USA$/.test(b)) B.set(b,(B.get(b)||0)+1); }); const L=[...B.keys()].sort((a,b)=>b.length-a.length);
@@ -3320,7 +3320,7 @@ function unificarEstoque(D){
     const fs=tl===0?'0':tl===1?'1':tl<=5?'2–5':tl<=10?'6–10':tl<=50?'11–50':tl<=200?'51–200':'201+';
     for(let i=0;i<n;i++){
       const e=g.erp[i], w=wl[i], q=w?w[1]:0, sv=e?e.s:0;
-      out.push({_u:1,_k:g.k,_n:i===0?1:0,_soWms:!!g.soWms,_hl:hl,_nl:nl,lj:g.lj,r:g.ref,c:g.c,cp:g.cp||'',cw:o?o.cw||'':'',d:g.d||'',m:g.m||'Sem marca',
+      out.push({_u:1,_k:g.k,_n:i===0?1:0,_soWms:!!g.soWms,_hl:hl,_nl:nl,lj:g.lj,r:g.ref,c:g.c,cp:g.cp||'',cw:o?o.cw||'':'',dw:o?o.d||'':'',d:g.d||'',m:g.m||'Sem marca',
         mp:mpd.txt,mmin:mpd.min,mmax:mpd.max,l:e?e.l:'',hasE:!!e,s:sv,wp:w?w[0]:'',hasW:!!w,q,ru:w?pEnd(w[0]).ru:'',pd:w?pEnd(w[0]).pd:'',nv:w?pEnd(w[0]).nv:'',rn:w?pEnd(w[0]).rn:'',pn:w?pEnd(w[0]).pn:'',nn:w?pEnd(w[0]).nn:'',an:w?pEnd(w[0]).an:'',cu,ve:sv*cu,vw:q*cu,
         wx:st,dvg:!temW?'Sem dados do WMS':st===WX[0]?'Igual nos dois':'Divergente',lcu,tl,tq,adif:temW?Math.abs(tq-tl):0,dif:i===0&&temW?tq-tl:null,
         c2:g.soWms?'Só no WMS (sem cadastro no ERP)':g.cv?'Com 1ª conversão':'Sem 1ª conversão',fs});
@@ -3380,7 +3380,7 @@ inv:{n:'Inventário',rows:D.inv,s:['c','r','p'],ph:'Buscar código, referência 
  kpi:rs=>{const seen=new Set();let u=0;rs.forEach(r=>{if(!seen.has(r.c)){seen.add(r.c);u+=r.e}});
   return[['Produtos (SKU)',N(seen.size),N(rs.length)+' endereços'],['Peças em estoque',N(sum(rs,'e')),N(u)+' sem repetir endereços'],['Estoque zerado',N(rs.filter(r=>!r.e).length),'endereços'],['Sem contagem registrada',N(rs.filter(r=>!r.ct).length),'endereços']]},
  ch:[{t:'Mapa do depósito (rua × prédio)',heat:1},{t:'Endereços por faixa de estoque',k:'fx',ord:FX,type:'col'},{t:'Endereços por nível',k:'ni',ord:'key',type:'col',pre:'N'},{t:'Situação da contagem',k:'cl',type:'donut',u:'endereços',col:{'Sem registro':'var(--bad)','1 contagem':'var(--y)','2 contagens':'var(--tx)'}}]},
-sp:{n:'Estoque ERP × WMS',rows:unificarEstoque(D),s:['c','cp','r','cw','d','m','l','wp','mp'],ph:'Buscar código, Danfe, descrição, marca, locação ou mapeamento',
+sp:{n:'Estoque ERP × WMS',rows:unificarEstoque(D),s:['c','cp','r','cw','d','dw','m','l','wp','mp'],ph:'Buscar código, Danfe, descrição, marca, locação ou mapeamento',
  f:[['dvg','Divergência ERP × WMS'],['wx','WMS × ERP'],['lcu','Locação ERP × WMS'],['c2','1ª conversão']],
  col:[['lj','Filial'],
   ['c','Cód. principal','',r=>ctn(r,r.c&&!r._soWms?`<b>${esc(r.c)}</b>`:r._soWms&&r.cp?`<b title="Principal deduzido pela descrição do WMS (o item não existe no ERP)" style="font-style:italic">${esc(r.cp)}</b>`:'—')],
@@ -3432,7 +3432,7 @@ dv:{n:'Divergências',rows:D.dv,s:['p','d','m','ped'],ph:'Buscar produto, descri
  kpi:rs=>{const nA=abcValor(rs),z=rs.filter(r=>r.st=='Sem saldo').length,p=rs.filter(r=>r.st=='Saldo parcial').length;
   return[['Valor total',BRL(sum(rs,'v')),N(sum(rs,'q'))+' peças pedidas'],['Itens divergentes',N(rs.length)],['Classe A · 80% do valor',N(nA),PC(nA,rs.length)+' dos itens'],['Sem saldo',N(z),PC(z,rs.length)+' dos itens'],['Saldo parcial',N(p),PC(p,rs.length)+' dos itens']]},
  ch:[{t:'Valor por marca (Pareto 80/20)',k:'m',v:'v',fmt:BRL,pr:1,nm:'marcas'},{t:'Situação do saldo',k:'st',type:'donut',col:{'Sem saldo':'var(--bad)','Saldo parcial':'var(--y)','Saldo suficiente':'var(--ok)'}},{t:'Pareto do valor por marca (80/20)',k:'m',v:'v',fmt:BRL,type:'pareto',nm:'marcas'},{t:'Pareto do valor por item (80/20)',k:'pl',v:'v',fmt:BRL,type:'pareto',nm:'itens',lab:k=>k.split(' ')[0]}]},
-sl:{n:'Sem locação',rows:D.sl,s:['c','r','cw','d','m'],ph:'Buscar código, Danfe (LL/LT), cód. WMS, descrição ou marca',
+sl:{n:'Sem locação',rows:D.sl,s:['c','r','cw','d','dw','m'],ph:'Buscar código, Danfe (LL/LT), cód. WMS, descrição ou marca',
  f:[],
  col:[['c','Código'],['r','Cód. Danfe (LL/LT)','',r=>r.r?`<b>${esc(r.r)}</b>`:'—'],['cw','Cód. WMS','',r=>r.cw?esc(r.cw):'—'],['d','Descrição'],['m','Marca'],['s','Saldo ERP','r',r=>N(r.s)],['wq','Saldo WMS','r',r=>wmsCel(r.lj,r.r,r.s)],['wp','Posição WMS','',r=>dash()(r.wp)],['mp','Mapeamento','',r=>r.mp?esc(r.mp):'—'],['w','Peso (kg)','r',r=>N(r.w)],['cu','Custo líquido','r',r=>BRL(r.cu)]],
  kpi:rs=>[['Itens com saldo e sem locação',N(rs.length)],['Saldo total',N(sum(rs,'s')),'peças'],['Com custo informado',N(rs.filter(r=>r.cu>0).length)]],
@@ -3452,12 +3452,14 @@ const nGF=()=>Object.values(GF).filter(Boolean).length;
 // Cada filtro só se aplica às bases que têm aquela informação.
 // testadores de texto dos filtros gerais (vários termos separados por ';'), refeitos só quando o texto muda
 const _gfC={};
+const _gfCodC={};
+const _gfCod=()=>{const v=String(GF.cod??'');let c=_gfCodC;if(c.v!==v){const ps=v.split(/[;\n]/),ult=ps.length-1,ex=new Set(),pf=[];ps.forEach((x,i)=>{const t=_acNorm(x.trim());if(!t)return;if(i<ult)ex.add(t);else pf.push(t)});c.v=v;c.m=(...h)=>{const H=h.flat().map(x=>_acNorm(x)).filter(Boolean);return H.some(y=>ex.has(y))||pf.some(t=>H.some(y=>y.startsWith(t)))}}return c.m};
 const _gfM=k=>{const v=GF[k];let c=_gfC[k];if(!c||c.v!==v)c=_gfC[k]={v,m:_mtM(v)};return c.m};
 const _gfL=()=>{const v=GF.loc;let c=_gfC.loc;if(!c||c.v!==v)c=_gfC.loc={v,m:_mtP(v,x=>String(x??'').toUpperCase().trim())};return c.m};
 function gfPass(r,kind,...ex){
  const on=k=>GF[k]&&!ex.includes(k), low=v=>String(v??'').toLowerCase();
- if(on('cod')){const cs=kind==='dv'?[r.p]:kind==='inv'?[r.c,r.r,String(r.p||'').split(' ')[0]]:[r.c,r.r,r.cw,r.cp];if(!_gfM('cod')(cs))return false}
- if(on('desc')){if(!_gfM('desc')(kind==='inv'?r.p:r.d))return false}
+ if(on('cod')){const cs=kind==='dv'?[r.p]:kind==='inv'?[r.c,r.r,String(r.p||'').split(' ')[0]]:[r.c,r.r,r.cw,r.cp,String(r.dw||'').trim().split(/\s+/)[0]];if(!_gfCod()(cs))return false}
+ if(on('desc')){if(!_gfM('desc')(kind==='inv'?r.p:[r.d,r.dw||'']))return false}
  if(on('m')&&kind!=='inv'&&!_mv(GF.m,r.m||''))return false;
  if(on('dp')&&kind==='dv'&&!String(r.dia||'').startsWith(GF.dp))return false;
  if(on('dow')&&kind==='dv'&&r.dia&&!_mv(GF.dow,window._dsem(r.dia)))return false;
@@ -5698,7 +5700,7 @@ function wmsDe(lj,ref,erpS){
   const SW=window._SW; if(!SW||!SW.lojas.has(lj)) return {tem:false,q:null,st:'',pos:'',cw:'',ew:false};
   const o=SW.map.get(_swKey(lj,ref)), q=o?o.q:0, s=Number(erpS)||0;
   const st=q>0&&s<=0?WX[4]:q<=0&&s>0?WX[3]:q===s?WX[0]:q>s?WX[1]:WX[2];
-  return {tem:true,q,st,pos:o?[...o.pos].join(', '):'',cw:o?o.cw||'':'',ew:!!(o&&o.ew)};
+  return {tem:true,q,st,pos:o?[...o.pos].join(', '):'',cw:o?o.cw||'':'',dw:o?o.d||'':'',ew:!!(o&&o.ew)};
 }
 // itens com saldo no WMS que não aparecem no ERP (a lista do ERP só traz saldo ≥ 1)
 function wmsSemErp(erpRows){
