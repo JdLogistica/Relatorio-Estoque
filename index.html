@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261219-1146">
+<meta name="version" content="20261219-1405">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -2583,7 +2583,7 @@ async function carregarItensSupa(lojaFilter, mes1Filter, mes2Filter){
     _itensDash = null;
     // Mostra erro nos painéis em vez de spinner infinito
     const errHtml=`<p style="color:var(--er,#f87171);text-align:center;padding:1.5rem;font-size:.9rem">⚠️ Erro ao carregar: ${e.message}</p>`;
-    ['c-itens-mais','c-itens-linha','c-itens-menos','c-itens-marca','c-itens-loja','c-itens-curvas'].forEach(id=>{
+    ['c-itens-mais','c-itens-linha','c-itens-menos','c-itens-marca','c-itens-loja','c-itens-curvas','c-itens-cob'].forEach(id=>{
       const el=document.getElementById(id); if(el) el.innerHTML=errHtml;
     });
     const kp=document.getElementById('itens-kp');
@@ -2685,7 +2685,7 @@ async function importarItens(input, lojaHint){
     { const {error:e2}=await _sb.rpc('sincronizar_atuais',{p_loja:loja,p_lote:null}); if(e2) console.warn('[sincronizar_atuais]',e2); }
     registrarImport('itens',loja,file.name,valid.length); window._ITG=null; window._itgLoad=null;
     if(st){st.textContent=valid.length+' itens sincronizados!';st.className='imp-status ok';}
-    _itensDash=null; window._itensCurvas=null; // força recarregamento via RPC na próxima visita ao tab
+    _itensDash=null; window._itensCurvas=null; window._itensCob=null; // força recarregamento via RPC na próxima visita ao tab
     await carregarItensSupa(); renderIfItens();
   }catch(err){
     console.error('[importarItens]',err);
@@ -2804,7 +2804,7 @@ async function atualizarDados(){
       const pa=document.getElementById('p-app');
       if(pa) pa.innerHTML='';
       if(document.getElementById('p-tabs')) document.getElementById('p-tabs').innerHTML='';
-      _itensDash=null; window._itensCurvas=null; // força recarregamento quando abrir aba itens
+      _itensDash=null; window._itensCurvas=null; window._itensCob=null; // força recarregamento quando abrir aba itens
       _bootedP=true; bootP(_dP);
     }
     st.className='imp-status ok';
@@ -2914,13 +2914,91 @@ async function enviarAoSupabase(pedidos, lojaDefault, statusEl){
 // ═══════════════════════════════════════════════════════
 // ITENS TAB — usa dados pré-agregados do server (RPC)
 // ═══════════════════════════════════════════════════════
+// ── Cobertura de estoque por item (aba Itens): venda média/mês, estoque atual, cobertura e plano de compra (editável) ──
+async function renderCoberturaItens(el){
+  if(!el) return;
+  const esc=esc_G;
+  const key=[_itensDashLoja||'',_itensDashMes1||'',_itensDashMes2||'',_itLinKey()].join('|');
+  const S=window._cbS=window._cbS||{loja:'',st:'',q:'',ord:'v',pg:1,meses:null,mk:''};
+  if(S.mk!==key){ S.mk=key; S.meses=null; S.pg=1; }
+  const nf=(v,d)=>v==null||!isFinite(v)?'—':Number(v).toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:d==null?1:d});
+  const ST=[['sem','Sem estoque','#ef4444'],['cri','Crítico (< 1 mês)','#f97316'],['bai','Baixo (1 a 2 meses)','#f59e0b'],['ade','Adequado (2 a 6)','#22c55e'],['exc','Excesso (> 6)','#3b82f6']];
+  const stOf=(est,cob)=>est<=0?'sem':cob<1?'cri':cob<2?'bai':cob<=6?'ade':'exc';
+  const badge=c=>{const x=ST.find(a=>a[0]===c);return `<span style="display:inline-block;padding:.08rem .45rem;border-radius:9999px;font-size:.72rem;font-weight:700;background:${x[2]};color:#fff;white-space:nowrap">${x[1].split(' (')[0]}</span>`};
+  const pode=await checkEdit().catch(()=>false);
+  const draw=()=>{
+    const C=window._itensCob&&window._itensCob.key===key?window._itensCob.d:null; if(!C||!document.body.contains(el)) return;
+    const M=Math.max(1,Number(S.meses)||Number(C.meses)||1);
+    const nq=x=>String(x??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(), q=nq(S.q.trim());
+    const base=(C.itens||[]).map(r=>{const vm=r[4]/M, est=Number(r[6])||0, cob=vm>0?est/vm:null; return {l:r[0],k:r[1],d:r[2],m:r[3],qt:r[4],vm,est,cob,pl:r[7]==null?null:Number(r[7]),st:stOf(est,cob==null?99:cob)};})
+      .filter(r=>(!S.loja||r.l===S.loja)&&(!q||nq(r.k+' '+r.d+' '+r.m).includes(q)));
+    const cnt={}; base.forEach(r=>cnt[r.st]=(cnt[r.st]||0)+1);
+    let F=base.filter(r=>!S.st||r.st===S.st);
+    if(S.ord==='c') F=F.slice().sort((a,b)=>(a.cob??1e9)-(b.cob??1e9)); else if(S.ord==='p') F=F.slice().sort((a,b)=>(b.pl||0)-(a.pl||0));
+    const PG=25, np=Math.max(1,Math.ceil(F.length/PG)); if(S.pg>np) S.pg=np;
+    const pg=F.slice((S.pg-1)*PG,S.pg*PG), totPl=F.reduce((a,r)=>a+(r.pl||0),0), nPl=F.filter(r=>r.pl>0).length;
+    const lojas=[...new Set((C.itens||[]).map(r=>r[0]))].sort();
+    const inp='padding:.35rem .5rem;border-radius:.4rem;border:1px solid var(--bd);background:var(--s2);color:var(--tx)';
+    const th=(t,al,tt)=>`<th style="padding:.4rem .5rem;text-align:${al||'right'};white-space:nowrap" ${tt?`title="${tt}"`:''}>${t}</th>`;
+    const rows=pg.map(r=>`<tr style="border-bottom:1px solid var(--s2)" data-r="${esc(r.l+'|'+r.k)}"><td style="padding:.3rem .5rem">${esc(r.l)}</td><td style="padding:.3rem .5rem;white-space:nowrap;font-weight:600">${esc(r.k)}</td><td style="padding:.3rem .5rem;min-width:12rem" title="${esc(r.d)}">${esc((r.d||'').substring(0,44))}</td><td style="padding:.3rem .5rem;color:var(--mu);white-space:nowrap">${esc(r.m)}</td><td style="padding:.3rem .5rem;text-align:right">${nf(r.vm)}</td><td style="padding:.3rem .5rem;text-align:right;font-weight:600">${nf(r.est,0)}</td><td style="padding:.3rem .5rem;text-align:right;white-space:nowrap">${r.cob==null?'—':nf(r.cob)} ${badge(r.st)}</td><td style="padding:.2rem .4rem;text-align:right"><input class="cb-pl" type="number" min="0" step="any" inputmode="decimal" data-l="${esc(r.l)}" data-k="${esc(r.k)}" value="${r.pl==null?'':r.pl}" ${pode?'':'disabled title="Sem permissão para editar"'} style="width:6.2rem;text-align:right;${inp}"></td><td class="cb-cp" style="padding:.3rem .5rem;text-align:right;color:var(--mu)">${r.pl>0&&r.vm>0?nf((r.est+r.pl)/r.vm):'—'}</td></tr>`).join('');
+    el.innerHTML=`<div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-bottom:.6rem">
+      <input id="cb-q" type="search" placeholder="Buscar código, descrição ou marca" value="${esc(S.q)}" style="flex:1;min-width:12rem;${inp}">
+      <select id="cb-l" style="${inp}"><option value="">Todas as filiais</option>${lojas.map(l=>`<option value="${l}" ${S.loja===l?'selected':''}>${l}</option>`).join('')}</select>
+      <select id="cb-o" style="${inp}"><option value="v" ${S.ord==='v'?'selected':''}>Maior venda média</option><option value="c" ${S.ord==='c'?'selected':''}>Menor cobertura</option><option value="p" ${S.ord==='p'?'selected':''}>Maior plano de compra</option></select>
+      <label style="font-size:.78rem;color:var(--mu);display:flex;align-items:center;gap:.35rem" title="Número de meses usado para calcular a venda média (padrão: meses com pedidos no período)">Meses do período <input id="cb-m" type="number" min="1" step="1" value="${M}" style="width:4.2rem;${inp}"></label>
+      <button type="button" id="cb-csv" style="${inp};cursor:pointer">⬇ Baixar CSV</button></div>
+    <div style="display:flex;gap:.4rem;flex-wrap:wrap;align-items:center;margin-bottom:.6rem">${ST.map(a=>`<button type="button" class="cb-st" data-s="${a[0]}" style="display:flex;align-items:center;gap:.35rem;padding:.25rem .55rem;border-radius:.5rem;border:1px solid ${S.st===a[0]?a[2]:'var(--bd)'};background:${S.st===a[0]?a[2]+'33':'var(--s2)'};color:var(--tx);cursor:pointer;font-size:.78rem"><span style="width:.6rem;height:.6rem;border-radius:50%;background:${a[2]}"></span>${a[1]} <b>${N_G(cnt[a[0]]||0)}</b></button>`).join('')}
+      <button type="button" id="cb-clr" style="${inp};cursor:pointer;font-size:.78rem">Limpar</button>
+      <span style="font-size:.78rem;color:var(--mu)">${N_G(F.length)} itens · plano de compra: <b id="cb-tot" style="color:var(--tx)">${nf(totPl,2)}</b> peças em <b id="cb-ntot" style="color:var(--tx)">${N_G(nPl)}</b> itens</span></div>
+    <p style="font-size:.74rem;color:var(--mu);margin:0 0 .5rem">Venda média/mês = quantidade vendida no período ÷ ${M} meses · Estoque atual = saldo do ERP (soma de todas as marcas do código principal) · Cobertura = estoque ÷ venda média mensal (em meses) · o Plano de compra é editável e fica salvo para a equipe.</p>
+    <div class="itens-tbl"><table style="width:100%;border-collapse:collapse;font-size:.83rem"><thead><tr style="border-bottom:1px solid var(--bd);color:var(--mu);font-size:.78rem">${th('Filial','left')}${th('Cód. principal','left')}${th('Produto','left')}${th('Marca','left')}${th('Venda média/mês')}${th('Estoque atual')}${th('Cobertura (meses)')}${th('Plano de compra (peças)')}${th('Cobertura c/ plano',null,'Cobertura se o plano de compra for comprado')}</tr></thead><tbody>${rows||'<tr><td colspan="9" style="padding:1rem;text-align:center;color:var(--mu)">Nenhum item com esse filtro</td></tr>'}</tbody></table></div>
+    <div style="display:flex;gap:.5rem;align-items:center;justify-content:center;margin-top:.6rem;font-size:.82rem"><button type="button" id="cb-pv" ${S.pg<=1?'disabled':''} style="${inp};cursor:pointer">‹</button><span>Página ${S.pg} de ${np}</span><button type="button" id="cb-nx" ${S.pg>=np?'disabled':''} style="${inp};cursor:pointer">›</button></div>`;
+    el.querySelectorAll('.cb-st').forEach(b=>b.onclick=()=>{S.st=S.st===b.dataset.s?'':b.dataset.s;S.pg=1;draw();});
+    el.querySelector('#cb-clr').onclick=()=>{S.st=S.q=S.loja='';S.ord='v';S.pg=1;draw();};
+    const qi=el.querySelector('#cb-q'); qi.oninput=()=>{S.q=qi.value;S.pg=1;const pos=qi.selectionStart;draw();const n=el.querySelector('#cb-q');n.focus();try{n.setSelectionRange(pos,pos);}catch(e){}};
+    el.querySelector('#cb-l').onchange=e=>{S.loja=e.target.value;S.pg=1;draw();};
+    el.querySelector('#cb-o').onchange=e=>{S.ord=e.target.value;S.pg=1;draw();};
+    el.querySelector('#cb-m').onchange=e=>{const v=Math.floor(Number(e.target.value));S.meses=v>=1?v:null;S.pg=1;draw();};
+    el.querySelector('#cb-pv').onclick=()=>{if(S.pg>1){S.pg--;draw();}};
+    el.querySelector('#cb-nx').onclick=()=>{if(S.pg<np){S.pg++;draw();}};
+    el.querySelector('#cb-csv').onclick=()=>{const qq=x=>'"'+String(x??'').replace(/"/g,'""')+'"', n=v=>v==null?'':String(Math.round(v*100)/100).replace('.',',');
+      const L=[['Filial','Cód. principal','Produto','Marca','Qtde vendida no período','Venda média/mês','Estoque atual','Cobertura (meses)','Situação','Plano de compra (peças)']].concat(F.map(r=>[r.l,r.k,r.d,r.m,n(r.qt),n(r.vm),n(r.est),n(r.cob),ST.find(a=>a[0]===r.st)[1],n(r.pl)]));
+      const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\ufeff'+L.map(l=>l.map(qq).join(';')).join('\n')],{type:'text/csv;charset=utf-8'})); a.download='cobertura-estoque-por-item.csv'; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500); };
+    el.querySelectorAll('.cb-pl').forEach(i=>i.onchange=async()=>{
+      const l=i.dataset.l,k=i.dataset.k,raw=i.value.trim(),v=raw===''?null:Number(raw.replace(',','.'));
+      if(v!=null&&!(v>=0)){alert('Informe um número maior ou igual a zero.');return;}
+      const old=(C.itens.find(r=>r[0]===l&&r[1]===k)||[])[7]; i.disabled=true;
+      try{
+        if(v==null||v===0){ const {error}=await _sb.from('plano_compra').delete().eq('loja',l).eq('cod_produto',k); if(error) throw error; }
+        else{ let em=''; try{ em=((await _sb.auth.getSession()).data.session||{}).user.email||''; }catch(x){}
+          const {error}=await _sb.from('plano_compra').upsert({loja:l,cod_produto:k,qtde:v,atualizado_por:em,atualizado_em:new Date().toISOString()},{onConflict:'loja,cod_produto'}); if(error) throw error; }
+        const it=C.itens.find(r=>r[0]===l&&r[1]===k); if(it) it[7]=(v==null||v===0)?null:v;
+        const row=base.find(r=>r.l===l&&r.k===k); if(row){ row.pl=(v==null||v===0)?null:v; }
+        const tr=i.closest('tr'); const cp=tr&&tr.querySelector('.cb-cp'); if(cp&&row) cp.textContent=row.pl>0&&row.vm>0?nf((row.est+row.pl)/row.vm):'—';
+        const tot=F.reduce((a,r)=>a+(r.pl||0),0), nn=F.filter(r=>r.pl>0).length; const t1=el.querySelector('#cb-tot'),t2=el.querySelector('#cb-ntot'); if(t1) t1.textContent=nf(tot,2); if(t2) t2.textContent=N_G(nn);
+        if(v===0) i.value='';
+        i.style.borderColor='#22c55e'; setTimeout(()=>{i.style.borderColor='';},1200);
+      }catch(e){ alert('Não foi possível salvar o plano de compra: '+(e.message||e)); const it=C.itens.find(r=>r[0]===l&&r[1]===k); i.value=old==null?'':old; }
+      i.disabled=false; });
+  };
+  if(window._itensCob&&window._itensCob.key===key){ draw(); return; }
+  el.innerHTML='<div style="text-align:center;padding:2rem;color:var(--mu)">Carregando cobertura…</div>';
+  try{
+    const lin=window._itLin;
+    const resp=await fetch(SUPA_URL+'/rest/v1/rpc/get_cobertura_itens_v1',{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPA_ANON_KEY,'Authorization':'Bearer '+(((await _sb.auth.getSession()).data.session||{}).access_token||SUPA_ANON_KEY)},
+      body:JSON.stringify({p_loja:_itensDashLoja||null,p_mes1:_itensDashMes1||null,p_mes2:_itensDashMes2||null,p_linha:lin&&lin.t==='L'?lin.v:null,p_familia:lin&&lin.t==='F'?lin.v:null})});
+    if(!resp.ok) throw new Error(resp.status+' '+(await resp.text()).slice(0,120));
+    window._itensCob={key,d:await resp.json()}; draw();
+  }catch(e){ console.error('[cobertura]',e); el.innerHTML=`<p style="color:var(--er,#f87171);text-align:center;padding:1.5rem;font-size:.9rem">⚠️ Erro ao carregar: ${esc(e.message)}</p>`; }
+}
+
 function renderItensTab(dash){
   // Aliases para helpers de formatação (definidos globalmente como *_G)
   const $=$G, BRL=BRL_G, N=N_G, esc=esc_G, fmtMes=fmtMes_G;
   const hide=window._valHide;
   const R=v=>hide?'••••':BRL(v); // receita mascarável (BRL já inclui "R$")
   const noData='<p style="color:var(--mu);text-align:center;padding:1.5rem">Sem dados — aguarde o carregamento</p>';
-  const allIds=['itens-kp','c-itens-mais','c-itens-menos','c-itens-marca','c-itens-loja','c-itens-curvas'];
+  const allIds=['itens-kp','c-itens-mais','c-itens-menos','c-itens-marca','c-itens-loja','c-itens-curvas','c-itens-cob'];
   if(!dash){
     allIds.forEach(id=>{const el=$('#'+id);if(el)el.innerHTML=noData;});
     return;
@@ -3231,6 +3309,8 @@ function renderItensTab(dash){
     return`<p class="pt"><b>${nm80} de ${n}</b> itens (${Math.round(nm80/n*100)}%) respondem por <b>${tot80.toFixed(1)}%</b> do total. Barras amarelas = esse grupo; os números nas barras são os valores e os da linha, o % acumulado.</p>` +
       `<div class="pa" style="overflow-x:auto;-webkit-overflow-scrolling:touch"><svg viewBox="0 0 ${W} ${H}" style="min-width:min(${W}px,100%);width:100%;height:auto">${s}</svg></div>`;
   }
+
+  renderCoberturaItens($('#c-itens-cob'));
 
   // ── Curvas ABC × PQR (tabela única) ───────────────────
   const cvEl=$('#c-itens-curvas');
@@ -7592,7 +7672,7 @@ function render(){
     if(cacheOk){
       renderItensTab(_itensDash);
     } else {
-      const allIds=['itens-kp','c-itens-hist','c-itens-mais','c-itens-linha','c-itens-menos','c-itens-marca','c-itens-loja','c-itens-curvas'];
+      const allIds=['itens-kp','c-itens-hist','c-itens-mais','c-itens-linha','c-itens-menos','c-itens-marca','c-itens-loja','c-itens-curvas','c-itens-cob'];
       const spin='<div style="text-align:center;padding:3rem;color:var(--mu)"><div style="display:inline-block;width:2rem;height:2rem;border:3px solid var(--bd);border-top-color:var(--ac,var(--y));border-radius:50%;animation:spin 0.8s linear infinite"></div><p style="margin-top:.75rem;font-size:.85rem">Carregando dados de itens...</p></div>';
       allIds.forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML=spin;});
       carregarItensSupa(lojaAgora,m1Agora,m2Agora).then(()=>{ if(cur==='itens') renderItensTab(_itensDash); });
@@ -8196,7 +8276,8 @@ async function go(tab){
         <article class="pn"><h3>🏷️ Top Marcas</h3><div id="c-itens-marca">${spin}</div></article>
         <article class="pn"><h3>🏪 Distribuição por Loja</h3><div id="c-itens-loja">${spin}</div></article>
       </div>`+
-      `<article class="pn w2" style="grid-column:1/-1"><h3>📊 Curvas ABC × PQR — receita e frequência por item</h3><div id="c-itens-curvas">${spin}</div></article>`;
+      `<article class="pn w2" style="grid-column:1/-1"><h3>📊 Curvas ABC × PQR — receita e frequência por item</h3><div id="c-itens-curvas">${spin}</div></article>`+
+      `<article class="pn w2" style="grid-column:1/-1"><h3>📦 Cobertura de estoque por item — venda média, estoque, cobertura e plano de compra</h3><div id="c-itens-cob">${spin}</div></article>`;
     // Usa os filtros globais (menu retrátil) — sem filtro próprio da aba
     const lojaAgora = F.loja||null;
     const m1Agora = F.mes1||null;
