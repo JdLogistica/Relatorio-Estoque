@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261218-1224">
+<meta name="version" content="20261219-1144">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -2583,7 +2583,7 @@ async function carregarItensSupa(lojaFilter, mes1Filter, mes2Filter){
     _itensDash = null;
     // Mostra erro nos painéis em vez de spinner infinito
     const errHtml=`<p style="color:var(--er,#f87171);text-align:center;padding:1.5rem;font-size:.9rem">⚠️ Erro ao carregar: ${e.message}</p>`;
-    ['c-itens-mais','c-itens-linha','c-itens-menos','c-itens-marca','c-itens-loja','c-itens-abc','c-itens-pqr'].forEach(id=>{
+    ['c-itens-mais','c-itens-linha','c-itens-menos','c-itens-marca','c-itens-loja','c-itens-curvas'].forEach(id=>{
       const el=document.getElementById(id); if(el) el.innerHTML=errHtml;
     });
     const kp=document.getElementById('itens-kp');
@@ -2685,7 +2685,7 @@ async function importarItens(input, lojaHint){
     { const {error:e2}=await _sb.rpc('sincronizar_atuais',{p_loja:loja,p_lote:null}); if(e2) console.warn('[sincronizar_atuais]',e2); }
     registrarImport('itens',loja,file.name,valid.length); window._ITG=null; window._itgLoad=null;
     if(st){st.textContent=valid.length+' itens sincronizados!';st.className='imp-status ok';}
-    _itensDash=null; // força recarregamento via RPC na próxima visita ao tab
+    _itensDash=null; window._itensCurvas=null; // força recarregamento via RPC na próxima visita ao tab
     await carregarItensSupa(); renderIfItens();
   }catch(err){
     console.error('[importarItens]',err);
@@ -2804,7 +2804,7 @@ async function atualizarDados(){
       const pa=document.getElementById('p-app');
       if(pa) pa.innerHTML='';
       if(document.getElementById('p-tabs')) document.getElementById('p-tabs').innerHTML='';
-      _itensDash=null; // força recarregamento quando abrir aba itens
+      _itensDash=null; window._itensCurvas=null; // força recarregamento quando abrir aba itens
       _bootedP=true; bootP(_dP);
     }
     st.className='imp-status ok';
@@ -2920,7 +2920,7 @@ function renderItensTab(dash){
   const hide=window._valHide;
   const R=v=>hide?'••••':BRL(v); // receita mascarável (BRL já inclui "R$")
   const noData='<p style="color:var(--mu);text-align:center;padding:1.5rem">Sem dados — aguarde o carregamento</p>';
-  const allIds=['itens-kp','c-itens-mais','c-itens-menos','c-itens-marca','c-itens-loja','c-itens-abc','c-itens-pqr'];
+  const allIds=['itens-kp','c-itens-mais','c-itens-menos','c-itens-marca','c-itens-loja','c-itens-curvas'];
   if(!dash){
     allIds.forEach(id=>{const el=$('#'+id);if(el)el.innerHTML=noData;});
     return;
@@ -3232,62 +3232,49 @@ function renderItensTab(dash){
       `<div class="pa" style="overflow-x:auto;-webkit-overflow-scrolling:touch"><svg viewBox="0 0 ${W} ${H}" style="min-width:min(${W}px,100%);width:100%;height:auto">${s}</svg></div>`;
   }
 
-  // ── Curva ABC ─────────────────────────────────────────
-  const abcEl=$('#c-itens-abc');
-  if(abcEl){
-    const r=abc.resumo||{}; const top50=abc.top50||[];
-    if(!top50.length){abcEl.innerHTML=noData;}else{
-      const cards=`<div style="display:flex;gap:.7rem;margin-bottom:1rem;flex-wrap:wrap">
-        ${classCard('Classe A — 80% receita',r.A,'rgba(34,197,94,.12)')}
-        ${classCard('Classe B — 80–95% receita',r.B,'rgba(245,158,11,.12)')}
-        ${classCard('Classe C — 95–100% receita',r.C,'rgba(148,163,184,.12)')}
-      </div>`;
-      const pareto80=svgPareto(top50,'receita_total')||'';
-      const header=`<div style="display:grid;grid-template-columns:2.8rem minmax(10rem,2.5fr) 7rem 6rem 4.5rem;gap:.4rem;padding:0 0 .4rem;border-bottom:1px solid var(--bd);font-size:.82rem;color:var(--mu);font-weight:600">
-        <span>Cl.</span><span>Produto</span><span style="text-align:right">Receita</span><span style="text-align:right">% Acum.</span><span style="text-align:right">Pedidos</span></div>`;
-      const rows=top50.map(x=>{
-        return`<div style="display:grid;grid-template-columns:2.8rem minmax(10rem,2.5fr) 7rem 6rem 4.5rem;align-items:center;gap:.4rem;margin-bottom:.25rem;padding:.18rem 0;border-bottom:1px solid var(--s2)">
-          ${classBadge(x.classe||'C')}
-          <span style="font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--tx)" title="${esc(x.descricao||'')} [${esc(x.marca||'')}]">${esc((x.descricao||'').substring(0,45))}</span>
-          <span style="font-size:.83rem;color:var(--mu);text-align:right">${R(x.receita_total||0)}</span>
-          <span style="font-size:.83rem;color:var(--mu);text-align:right">${x.pct_acumulado||0}%</span>
-          <span style="font-size:.83rem;color:var(--tx);text-align:right;font-weight:600">${N(x.num_pedidos)}</span>
-        </div>`;
-      }).join('');
-      abcEl.innerHTML=cards+pareto80+`<div class="itens-tbl">`+header+`<div style="padding:.3rem 0">${rows}</div></div>`;
-    }
-  }
-
-  // ── Curva PQR ─────────────────────────────────────────
-  const pqrEl=$('#c-itens-pqr');
-  if(pqrEl){
-    const r=pqr.resumo||{}; const top50=pqr.top50||[];
-    if(!top50.length){pqrEl.innerHTML=noData;}else{
-      // Cards compactos (vertical para caber na coluna estreita)
-      function pqrCard(label,data,bg){
-        if(!data) return '';
-        return`<div style="background:${bg};border-radius:.5rem;padding:.6rem .8rem;margin-bottom:.45rem">
-          <div style="font-size:.75rem;color:var(--mu);margin-bottom:.2rem">${label}</div>
-          <div style="font-size:1.3rem;font-weight:700;color:var(--tx)">${N(data.count||0)}</div>
-          <div style="font-size:.72rem;color:var(--mu)">${data.pct_itens||0}% dos itens · ${R(data.receita||0)}</div>
-        </div>`;
-      }
-      const cards=`<div style="margin-bottom:1rem">
-        ${pqrCard('Classe P — top 20% freq.',r.P,'rgba(59,130,246,.12)')}
-        ${pqrCard('Classe Q — 20–50% freq.',r.Q,'rgba(139,92,246,.12)')}
-        ${pqrCard('Classe R — 50%+ freq.',r.R,'rgba(236,72,153,.12)')}
-      </div>`;
-      const header=`<div style="display:grid;grid-template-columns:2.4rem 1fr 4rem 4.5rem;gap:.3rem;padding:0 0 .4rem;border-bottom:1px solid var(--bd);font-size:.78rem;color:var(--mu);font-weight:600">
-        <span>Cl.</span><span>Produto</span><span style="text-align:right">Freq.</span><span style="text-align:right">Receita</span></div>`;
-      const rows=top50.map(x=>{
-        return`<div style="display:grid;grid-template-columns:2.4rem 1fr 4rem 4.5rem;align-items:center;gap:.3rem;margin-bottom:.2rem;padding:.15rem 0;border-bottom:1px solid var(--s2)">
-          ${classBadge(x.classe||'R')}
-          <span style="font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--tx)" title="${esc(x.descricao||'')} [${esc(x.marca||'')}]">${esc((x.descricao||'').substring(0,30))}</span>
-          <span style="font-size:.8rem;color:var(--tx);text-align:right;font-weight:600">${N(x.frequencia)}</span>
-          <span style="font-size:.8rem;color:var(--mu);text-align:right">${R(x.receita_total||0)}</span>
-        </div>`;
-      }).join('');
-      pqrEl.innerHTML=cards+`<div class="itens-tbl">`+header+`<div style="padding:.3rem 0">${rows}</div></div>`;
+  // ── Curvas ABC × PQR (tabela única) ───────────────────
+  const cvEl=$('#c-itens-curvas');
+  if(cvEl){
+    const key=[_itensDashLoja||'',_itensDashMes1||'',_itensDashMes2||'',_itLinKey()].join('|');
+    const S=window._cvS=window._cvS||{abc:'',pqr:'',q:'',pg:1};
+    const draw=()=>{
+      const C=window._itensCurvas&&window._itensCurvas.key===key?window._itensCurvas.d:null; if(!C) return;
+      const L=C.itens||[], ab=C.abc||{}, pq=C.pqr||{}, mx=C.matriz||{};
+      if(!L.length){cvEl.innerHTML=noData;return;}
+      const nq=x=>String(x??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+      const q=nq(S.q.trim());
+      const F=L.filter(x=>(!S.abc||x.classe_abc===S.abc)&&(!S.pqr||x.classe_pqr===S.pqr)&&(!q||nq(x.cod_produto+' '+x.descricao+' '+x.marca).includes(q)));
+      const PG=25, np=Math.max(1,Math.ceil(F.length/PG)); if(S.pg>np) S.pg=np;
+      const pg=F.slice((S.pg-1)*PG,S.pg*PG);
+      const chip=(t,k,c)=>{const o=(t==='abc'?ab:pq)[c]||{}; return `<button type="button" class="seg-b cv-chip" data-cv="${t}" data-c="${c}" style="display:flex;align-items:center;gap:.35rem;padding:.3rem .6rem;border-radius:.5rem;border:1px solid ${S[t]===c?'var(--y,#f59e0b)':'var(--bd)'};background:${S[t]===c?'rgba(245,158,11,.15)':'var(--s2)'};color:var(--tx);cursor:pointer;font-size:.8rem">${classBadge(c)}<span><b>${N(o.count||0)}</b> itens <span style="color:var(--mu)">(${o.pct_itens||0}%)</span><br><span style="color:var(--mu)">${R(o.receita||0)}</span></span></button>`;};
+      const mxHtml=`<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:.8rem;margin:.2rem 0"><thead><tr><th style="padding:.2rem .5rem;color:var(--mu);font-weight:600;text-align:left">Itens</th>${['P','Q','R'].map(c=>`<th style="padding:.2rem .6rem;text-align:right">${classBadge(c)}</th>`).join('')}</tr></thead><tbody>${['A','B','C'].map(a=>`<tr><th style="padding:.2rem .5rem;text-align:left">${classBadge(a)}</th>${['P','Q','R'].map(c=>`<td class="cv-mx" data-a="${a}" data-p="${c}" style="padding:.2rem .6rem;text-align:right;cursor:pointer;${S.abc===a&&S.pqr===c?'background:rgba(245,158,11,.2);font-weight:700':''}">${N(mx[a+c]||0)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+      const th=(t,al)=>`<th style="padding:.4rem .5rem;text-align:${al||'right'};white-space:nowrap">${t}</th>`;
+      const rows=pg.map((x,i)=>`<tr style="border-bottom:1px solid var(--s2)"><td style="padding:.3rem .5rem;color:var(--mu);text-align:right">${(S.pg-1)*PG+i+1}</td><td style="padding:.3rem .5rem;white-space:nowrap;font-weight:600">${esc(x.cod_produto)}</td><td style="padding:.3rem .5rem;min-width:12rem" title="${esc(x.descricao||'')}">${esc((x.descricao||'').substring(0,48))}</td><td style="padding:.3rem .5rem;white-space:nowrap;color:var(--mu)">${esc(x.marca||'')}</td><td style="padding:.3rem .5rem;text-align:right">${N(x.qtde_total)}</td><td style="padding:.3rem .5rem;text-align:right">${N(x.num_pedidos)}</td><td style="padding:.3rem .5rem;text-align:right">${R(x.receita_total||0)}</td><td style="padding:.3rem .5rem;text-align:right;color:var(--mu)">${x.pct_receita==null?'—':String(x.pct_receita).replace('.',',')+'%'}</td><td style="padding:.3rem .5rem;text-align:right;color:var(--mu)">${x.pct_acumulado==null?'—':String(x.pct_acumulado).replace('.',',')+'%'}</td><td style="padding:.3rem .5rem;text-align:center">${x.classe_abc?classBadge(x.classe_abc):'—'}</td><td style="padding:.3rem .5rem;text-align:center">${x.classe_pqr?classBadge(x.classe_pqr):'—'}</td><td style="padding:.3rem .5rem;text-align:center;font-weight:700">${x.classe_abc&&x.classe_pqr?x.classe_abc+x.classe_pqr:'—'}</td></tr>`).join('');
+      cvEl.innerHTML=`<div style="display:flex;gap:1.2rem;flex-wrap:wrap;align-items:flex-start;margin-bottom:.7rem">
+        <div><div style="font-size:.75rem;color:var(--mu);margin-bottom:.25rem">Curva ABC — receita (A até 80%, B até 95%)</div><div style="display:flex;gap:.4rem;flex-wrap:wrap">${['A','B','C'].map(c=>chip('abc','abc',c)).join('')}</div></div>
+        <div><div style="font-size:.75rem;color:var(--mu);margin-bottom:.25rem">Curva PQR — frequência de pedidos (P 20%, Q 30%, R 50%)</div><div style="display:flex;gap:.4rem;flex-wrap:wrap">${['P','Q','R'].map(c=>chip('pqr','pqr',c)).join('')}</div></div>
+        <div><div style="font-size:.75rem;color:var(--mu);margin-bottom:.25rem">Cruzamento ABC × PQR (clique para filtrar)</div>${mxHtml}</div></div>
+      <div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin-bottom:.5rem"><input id="cv-q" type="search" placeholder="Buscar código, descrição ou marca" value="${esc(S.q)}" style="flex:1;min-width:12rem;padding:.4rem .6rem;border-radius:.4rem;border:1px solid var(--bd);background:var(--s2);color:var(--tx)"><button type="button" id="cv-clr" style="padding:.4rem .7rem;border-radius:.4rem;border:1px solid var(--bd);background:var(--s2);color:var(--tx);cursor:pointer">Limpar filtros</button><span style="font-size:.78rem;color:var(--mu)">${N(F.length)} de ${N(L.length)} itens exibidos (top ${N(L.length)} por receita, de ${N(C.total||0)} itens)</span></div>
+      <div class="itens-tbl"><table style="width:100%;border-collapse:collapse;font-size:.83rem"><thead><tr style="border-bottom:1px solid var(--bd);color:var(--mu);font-size:.78rem">${th('#')}${th('Cód.','left')}${th('Produto','left')}${th('Marca','left')}${th('Qtde')}${th('Pedidos')}${th('Receita')}${th('% receita')}${th('% acum.')}${th('ABC','center')}${th('PQR','center')}${th('Classe','center')}</tr></thead><tbody>${rows||'<tr><td colspan="12" style="padding:1rem;text-align:center;color:var(--mu)">Nenhum item com esse filtro</td></tr>'}</tbody></table></div>
+      <div style="display:flex;gap:.5rem;align-items:center;justify-content:center;margin-top:.6rem;font-size:.82rem"><button type="button" id="cv-pv" ${S.pg<=1?'disabled':''} style="padding:.3rem .7rem;border-radius:.4rem;border:1px solid var(--bd);background:var(--s2);color:var(--tx);cursor:pointer">‹</button><span>Página ${S.pg} de ${np}</span><button type="button" id="cv-nx" ${S.pg>=np?'disabled':''} style="padding:.3rem .7rem;border-radius:.4rem;border:1px solid var(--bd);background:var(--s2);color:var(--tx);cursor:pointer">›</button></div>`;
+      cvEl.querySelectorAll('.cv-chip').forEach(b=>b.onclick=()=>{const t=b.dataset.cv; S[t]=S[t]===b.dataset.c?'':b.dataset.c; S.pg=1; draw();});
+      cvEl.querySelectorAll('.cv-mx').forEach(td=>td.onclick=()=>{const same=S.abc===td.dataset.a&&S.pqr===td.dataset.p; S.abc=same?'':td.dataset.a; S.pqr=same?'':td.dataset.p; S.pg=1; draw();});
+      const qi=cvEl.querySelector('#cv-q'); qi.oninput=()=>{S.q=qi.value; S.pg=1; const pos=qi.selectionStart; draw(); const n=cvEl.querySelector('#cv-q'); n.focus(); try{n.setSelectionRange(pos,pos);}catch(e){}};
+      cvEl.querySelector('#cv-clr').onclick=()=>{S.abc=S.pqr=S.q=''; S.pg=1; draw();};
+      cvEl.querySelector('#cv-pv').onclick=()=>{if(S.pg>1){S.pg--;draw();}};
+      cvEl.querySelector('#cv-nx').onclick=()=>{if(S.pg<np){S.pg++;draw();}};
+    };
+    if(window._itensCurvas&&window._itensCurvas.key===key) draw();
+    else{
+      cvEl.innerHTML='<div style="text-align:center;padding:2rem;color:var(--mu)">Carregando curvas…</div>';
+      (async()=>{ try{
+        const lin=window._itLin;
+        const resp=await fetch(SUPA_URL+'/rest/v1/rpc/get_itens_curvas_v1',{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPA_ANON_KEY,'Authorization':'Bearer '+(((await _sb.auth.getSession()).data.session||{}).access_token||SUPA_ANON_KEY)},
+          body:JSON.stringify({p_loja:_itensDashLoja||null,p_mes1:_itensDashMes1||null,p_mes2:_itensDashMes2||null,p_linha:lin&&lin.t==='L'?lin.v:null,p_familia:lin&&lin.t==='F'?lin.v:null})});
+        if(!resp.ok) throw new Error(resp.status+' '+(await resp.text()).slice(0,120));
+        window._itensCurvas={key,d:await resp.json()};
+        const el=document.getElementById('c-itens-curvas'); if(el&&el===cvEl) draw();
+      }catch(e){ console.error('[curvas]',e); cvEl.innerHTML=`<p style="color:var(--er,#f87171);text-align:center;padding:1.5rem;font-size:.9rem">⚠️ Erro ao carregar: ${esc(e.message)}</p>`; } })();
     }
   }
 }
@@ -7605,7 +7592,7 @@ function render(){
     if(cacheOk){
       renderItensTab(_itensDash);
     } else {
-      const allIds=['itens-kp','c-itens-hist','c-itens-mais','c-itens-linha','c-itens-menos','c-itens-marca','c-itens-loja','c-itens-abc','c-itens-pqr'];
+      const allIds=['itens-kp','c-itens-hist','c-itens-mais','c-itens-linha','c-itens-menos','c-itens-marca','c-itens-loja','c-itens-curvas'];
       const spin='<div style="text-align:center;padding:3rem;color:var(--mu)"><div style="display:inline-block;width:2rem;height:2rem;border:3px solid var(--bd);border-top-color:var(--ac,var(--y));border-radius:50%;animation:spin 0.8s linear infinite"></div><p style="margin-top:.75rem;font-size:.85rem">Carregando dados de itens...</p></div>';
       allIds.forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML=spin;});
       carregarItensSupa(lojaAgora,m1Agora,m2Agora).then(()=>{ if(cur==='itens') renderItensTab(_itensDash); });
@@ -8209,10 +8196,7 @@ async function go(tab){
         <article class="pn"><h3>🏷️ Top Marcas</h3><div id="c-itens-marca">${spin}</div></article>
         <article class="pn"><h3>🏪 Distribuição por Loja</h3><div id="c-itens-loja">${spin}</div></article>
       </div>`+
-      `<div class="itens-gabc">`+
-        `<article class="pn"><h3>📊 Curva ABC — Classificação por Receita</h3><div id="c-itens-abc">${spin}</div></article>`+
-        `<article class="pn"><h3>📈 Curva PQR — Frequência</h3><div id="c-itens-pqr">${spin}</div></article>`+
-      `</div>`;
+      `<article class="pn w2" style="grid-column:1/-1"><h3>📊 Curvas ABC × PQR — receita e frequência por item</h3><div id="c-itens-curvas">${spin}</div></article>`;
     // Usa os filtros globais (menu retrátil) — sem filtro próprio da aba
     const lojaAgora = F.loja||null;
     const m1Agora = F.mes1||null;
