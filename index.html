@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261219-1517">
+<meta name="version" content="20261219-1537">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -2946,7 +2946,7 @@ async function renderCoberturaItens(el){
   const pode=await checkEdit().catch(()=>false);
   const mlb=m=>m||'Sem marca';
   const dt=v=>v?String(v).split('-').reverse().join('/'):'—';
-  const cmov=(d,q,info,al)=>`<td style="padding:.3rem .5rem;text-align:right;white-space:nowrap;font-weight:400" title="${esc(info||'')}">${dt(d)}</td><td style="padding:.3rem .5rem;text-align:right;font-weight:400" title="${esc(info||'')}">${d?nf(q,2):'—'}</td>`;
+  const cmov=(d,q,info,al)=>`<td style="padding:.3rem .5rem;text-align:right;white-space:nowrap;font-weight:400" title="${esc(info||'')}">${d?dt(d):'<span style="color:var(--mu);font-size:.78rem">Sem Mov</span>'}</td><td style="padding:.3rem .5rem;text-align:right;font-weight:400" title="${esc(info||'')}">${d?nf(q,2):'—'}</td>`;
   const getM=()=>Math.max(1,Number(S.meses)||Number((window._itensCob&&window._itensCob.d||{}).meses)||1);
   // marcas (linhas abaixo) de um item, já com venda média, cobertura e situação
   const brands=(r,M)=>{ const d=DM.get(r.l+'|'+r.k); if(!d) return null;
@@ -3002,8 +3002,8 @@ async function renderCoberturaItens(el){
         const qq=x=>'"'+String(x??'').replace(/"/g,'""')+'"', n=v=>v==null?'':String(Math.round(v*100)/100).replace('.',',');
         const L=[['Nível','Filial','Cód. principal','Cód. Danfe','Cód. WMS','Produto','Marca','Qtde vendida no período','Venda média/mês','Estoque atual','Custo un.','Valor do estoque','Cobertura (meses)','Situação','Última entrada','Qtde última entrada','Última saída','Qtde última saída','Plano de compra (peças)','Valor do plano']];
         F.forEach(r=>{ const bs=(por.get(r.l+'|'+r.k)||[]).map(x=>({m:x[2],qt:x[3],vm:x[3]/M,est:Number(x[4])||0,dn:x[5],wm:x[6],cu:Number(x[7])||0,ve:Number(x[8])||0,pl:x[9]==null?null:Number(x[9]),ed:x[10],eq:x[11],sd:x[13],sq:x[14]})); const pls=bs.reduce((a,b)=>a+(b.pl||0),0), vps=bs.reduce((a,b)=>a+(b.pl||0)*b.cu,0);
-          L.push(['Item',r.l,r.k,'','',r.d,'',n(r.qt),n(r.vm),n(r.est),n(r.cu),n(r.ve),n(r.cob),ST.find(a=>a[0]===r.st)[1],r.ed?dt(r.ed):'',n(r.ed?r.eq:null),r.sd?dt(r.sd):'',n(r.sd?r.sq:null),n(pls),n(vps)]);
-          bs.forEach(b=>{ const cob=b.vm>0?b.est/b.vm:null; L.push(['Marca',r.l,r.k,b.dn,b.wm,'',mlb(b.m),n(b.qt),n(b.vm),n(b.est),n(b.cu),n(b.ve),n(cob),ST.find(a=>a[0]===stOf(b.est,cob))[1],b.ed?dt(b.ed):'',n(b.ed?b.eq:null),b.sd?dt(b.sd):'',n(b.sd?b.sq:null),n(b.pl),n((b.pl||0)*b.cu)]); }); });
+          L.push(['Item',r.l,r.k,'','',r.d,'',n(r.qt),n(r.vm),n(r.est),n(r.cu),n(r.ve),n(r.cob),ST.find(a=>a[0]===r.st)[1],r.ed?dt(r.ed):'Sem Mov',n(r.ed?r.eq:null),r.sd?dt(r.sd):'Sem Mov',n(r.sd?r.sq:null),n(pls),n(vps)]);
+          bs.forEach(b=>{ const cob=b.vm>0?b.est/b.vm:null; L.push(['Marca',r.l,r.k,b.dn,b.wm,'',mlb(b.m),n(b.qt),n(b.vm),n(b.est),n(b.cu),n(b.ve),n(cob),ST.find(a=>a[0]===stOf(b.est,cob))[1],b.ed?dt(b.ed):'Sem Mov',n(b.ed?b.eq:null),b.sd?dt(b.sd):'Sem Mov',n(b.sd?b.sq:null),n(b.pl),n((b.pl||0)*b.cu)]); }); });
         const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\ufeff'+L.map(l=>l.map(qq).join(';')).join('\n')],{type:'text/csv;charset=utf-8'})); a.download='cobertura-estoque-por-item.csv'; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
       }catch(e){ alert('Não foi possível gerar o CSV: '+(e.message||e)); }
       btn.disabled=false; btn.textContent=t0; };
