@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="20261219-1144">
+<meta name="version" content="20261219-1146">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -3440,7 +3440,7 @@ const nGF=()=>Object.values(GF).filter(Boolean).length;
 // testadores de texto dos filtros gerais (vários termos separados por ';'), refeitos só quando o texto muda
 const _gfC={};
 const _gfCodC={};
-const _gfCod=()=>{const v=String(GF.cod??'');let c=_gfCodC;if(c.v!==v){const ps=v.split(/[;\n]/),ult=ps.length-1,ex=new Set(),pf=[];ps.forEach((x,i)=>{const t=_acNorm(x.trim());if(!t)return;if(i<ult)ex.add(t);else pf.push(t)});c.v=v;c.m=(...h)=>{const H=h.flat().map(x=>_acNorm(x)).filter(Boolean);return H.some(y=>ex.has(y))||pf.some(t=>H.some(y=>y.startsWith(t)))}}return c.m};
+const _gfCod=()=>{const v=String(GF.cod??'');let c=_gfCodC;if(c.v!==v){const ps=v.split(/[;\n]/),ult=ps.length-1,ex=new Set(),pf=[];ps.forEach((x,i)=>{const t=_acNorm(x.trim());if(!t)return;if(i<ult)ex.add(t);else pf.push(t)});c.v=v;c.m=(...h)=>{const H=h.flat().map(x=>_acNorm(x)).filter(Boolean);return H.some(y=>ex.has(y))||pf.some(t=>H.some(y=>y.includes(t)))}}return c.m};
 const _gfM=k=>{const v=GF[k];let c=_gfC[k];if(!c||c.v!==v)c=_gfC[k]={v,m:_mtM(v)};return c.m};
 const _gfL=()=>{const v=GF.loc;let c=_gfC.loc;if(!c||c.v!==v)c=_gfC.loc={v,m:_mtP(v,x=>String(x??'').toUpperCase().trim())};return c.m};
 function gfPass(r,kind,...ex){
